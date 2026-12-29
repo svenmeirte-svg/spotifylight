@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#171b26">
+<meta name="referrer" content="no-referrer">
+<title>Mijn lijsten</title>
+<style>
+:root{--bg:#171b26;--card:#232939;--line:#3a435a;--text:#f3f1ea;--dim:#aeb6c8;--acc:#ffb84d;--on:#241700;--bad:#ff9a8a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:17px/1.35 Roboto,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:46px;padding:0 16px;cursor:pointer;touch-action:manipulation}
+button:active{background:var(--line)}
+button:disabled{opacity:.4}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px}
+h1{font-size:21px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h2{font-size:18px;margin:24px 0 8px}
+main{flex:1;overflow-y:auto;padding:2px 14px 14px;overscroll-behavior:contain}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));grid-auto-rows:minmax(92px,1fr);gap:10px;min-height:100%;max-height:560px}
+.tile{display:flex;align-items:center;gap:12px;padding:0 12px 0 0;text-align:left;overflow:hidden;border-width:2px}
+.tile.on{border-color:var(--acc)}
+.tile .cov{height:100%;width:92px;flex:none;border-radius:0}
+.cov{background:var(--line);object-fit:cover;display:block}
+.tx{min-width:0;flex:1}
+.nm{font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sub{color:var(--dim);font-size:15px}
+.sub.new{color:var(--acc)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row .cov{width:52px;height:52px;border-radius:6px;flex:none}
+.row.on .nm{color:var(--acc)}
+.bar{height:4px;background:var(--line);border-radius:2px;margin-top:6px;max-width:260px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.sq{padding:0;width:46px;flex:none}
+.form{max-width:620px}
+.form input,.add input{width:100%;min-height:48px;padding:0 12px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.form label{display:block;margin:16px 0 6px;font-weight:700}
+.add{display:flex;gap:10px;max-width:760px}
+code{background:var(--card);padding:3px 7px;border-radius:6px;word-break:break-all;user-select:all}
+ol{padding-left:22px}li{margin:7px 0}
+a{color:var(--acc)}
+.center{padding:30px 0;color:var(--dim)}
+footer{border-top:1px solid var(--line);background:var(--card);padding:8px 14px;display:flex;align-items:center;gap:12px}
+footer .cov{width:56px;height:56px;border-radius:6px;flex:none}
+footer .tx{flex:1 1 160px}
+footer .nm,footer .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.ctl{display:flex;gap:8px;align-items:center}
+.ctl button{width:52px;min-height:52px;padding:0;background:transparent}
+.ctl button.main{background:var(--acc);border-radius:50%}
+.ctl button.act{color:var(--acc);border-color:var(--acc)}
+.ctl svg{width:24px;height:24px;fill:currentColor;display:block;margin:auto}
+.seek{display:flex;gap:8px;align-items:center;flex:2 1 180px;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+.seek input{flex:1;min-width:0;accent-color:var(--acc);height:40px}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--text);color:#171b26;border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;width:max-content;max-width:92vw;z-index:5}
+#toast button{background:transparent;color:inherit;border-color:#777;font-weight:700}
+@media(max-width:760px){footer{flex-wrap:wrap}.seek{order:3;flex-basis:100%}}
+</style>
+</head>
+<body>
+<header><button id="back" hidden>Terug</button><h1 id="title">Mijn lijsten</h1><button id="dev" hidden></button><button id="edit" hidden>Lijsten kiezen</button></header>
+<main id="main"></main>
+<footer id="foot" hidden>
+  <img class="cov" id="fImg" alt=""><div class="tx"><span class="nm" id="fName"></span><span class="sub" id="fSub"></span></div>
+  <div class="ctl">
+    <button id="bShuf" aria-label="Willekeurige volgorde"><svg viewBox="0 0 24 24"><path d="M17 3l5 4-5 4V8h-2.2l-8 10H2v-2h3.8l8-10H17zM2 6h4.8l2.4 3-1.3 1.6L5.8 8H2zm11.5 8.4l1.3 1.6H17v-3l5 4-5 4v-3h-3.2l-1.6-2z"/></svg></button>
+    <button id="bPrev"></button>
+    <button id="bPlay" class="main"></button>
+    <button id="bNext"></button>
+  </div>
+  <div class="seek"><span id="tPos">0:00</span><input type="range" id="seek" min="0" max="1" value="0" aria-label="Positie"><span id="tDur">0:00</span></div>
+</footer>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), API="https://api.spotify.com/v1", MAX=9;
+const REDIRECT=location.origin+location.pathname.replace(/index\.html$/,"");
+const SCOPES="streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing user-read-playback-position playlist-read-private playlist-read-collaborative user-library-read";
+const mem={};
+const store={
+  get(k,d){try{const v=localStorage.getItem("ml_"+k);return v?JSON.parse(v):(k in mem?mem[k]:d)}catch{return k in mem?mem[k]:d}},
+  set(k,v){mem[k]=v;try{localStorage.setItem("ml_"+k,JSON.stringify(v))}catch{}},
+  del(k){delete mem[k];try{localStorage.removeItem("ml_"+k)}catch{}}
+};
+function h(tag,props,...kids){
+  const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(props||{})){
+    if(k.startsWith("on"))e.addEventListener(k.slice(2),v);
+    else if(k==="class")e.className=v; else if(k in e)e[k]=v; else e.setAttribute(k,v);
+  }
+  e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e;
+}
+const cover=src=>src?h("img",{class:"cov",src,alt:"",loading:"lazy",decoding:"async"}):h("div",{class:"cov"});
+const fmt=ms=>{const s=Math.max(0,Math.floor(ms/1000)),m=Math.floor(s/60);return(m>=60?Math.floor(m/60)+":"+String(m%60).padStart(2,"0"):m)+":"+String(s%60).padStart(2,"0")};
+const pic=(imgs,min=200)=>{const a=(imgs||[]).filter(i=>i&&i.url);if(!a.length)return"";const ok=a.filter(i=>(i.width||300)>=min).sort((x,y)=>(x.width||300)-(y.width||300));return(ok[0]||a[0]).url};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let toastT;
+function toast(msg,label,fn){
+  const t=$("toast");t.replaceChildren(h("span",{},msg));
+  if(label)t.append(h("button",{onclick:()=>{t.hidden=true;fn()}},label));
+  t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,label?8000:5000);
+}
+const fail=e=>{console.error(e);toast(e.message||"Er ging iets mis.")};
+
+/* ---------- Aanmelden (PKCE, zonder geheime sleutel) ---------- */
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const rnd=()=>b64(crypto.getRandomValues(new Uint8Array(48)));
+async function login(){
+  const verifier=rnd(),state=rnd();store.set("pkce",{verifier,state});
+  const ch=b64(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier)));
+  location.assign("https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:store.get("cid"),response_type:"code",redirect_uri:REDIRECT,code_challenge_method:"S256",code_challenge:ch,state,scope:SCOPES}));
+}
+async function tokenReq(body){
+  const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:store.get("cid"),...body})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error("Aanmelden bij Spotify mislukt"+(j.error_description?": "+j.error_description:"."));e.code=j.error;throw e}
+  const old=store.get("tok",{});
+  store.set("tok",{a:j.access_token,r:j.refresh_token||old.r,x:Date.now()+(j.expires_in-90)*1000});
+}
+let refreshing;
+async function token(force){
+  const t=store.get("tok");if(!t)throw new Error("Niet aangemeld.");
+  if(!force&&Date.now()<t.x)return t.a;
+  refreshing=refreshing||tokenReq({grant_type:"refresh_token",refresh_token:t.r}).finally(()=>refreshing=null);
+  try{await refreshing}catch(e){
+    if(e.code==="invalid_grant"){store.del("tok");showSetup("Je aanmelding is verlopen. Meld je opnieuw aan; je lijsten blijven bewaard.")}
+    throw e;
+  }
+  return store.get("tok").a;
+}
+async function api(path,opt={},again){
+  const r=await fetch(path.startsWith("http")?path:API+path,{method:opt.method||"GET",headers:{Authorization:"Bearer "+await token(),...(opt.body?{"Content-Type":"application/json"}:{})},body:opt.body?JSON.stringify(opt.body):undefined});
+  if(r.status===401&&!again){await token(true);return api(path,opt,true)}
+  if(r.status===429&&!again){const s=+r.headers.get("Retry-After")||3;if(s<=8){await wait(s*1000);return api(path,opt,true)}}
+  const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch{}
+  if(!r.ok){
+    const m={403:"Spotify weigert dit. Controleer of je Premium hebt en of je account toegang heeft tot je Spotify-app.",429:"Te veel aanvragen bij Spotify. Probeer het later opnieuw."}[r.status];
+    const e=new Error(m||(j&&j.error&&j.error.message)||"Spotify antwoordt met fout "+r.status+".");e.status=r.status;throw e;
+  }
+  return j;
+}
+
+/* ---------- Speler ---------- */
+let sdk,localId,localReady,now=null,busy=false;
+const device=()=>store.get("device",null);           // null = deze tablet
+const isLocal=()=>!device();
+function initSdk(){
+  if(localReady)return localReady;
+  localReady=new Promise((ok,no)=>{
+    window.onSpotifyWebPlaybackSDKReady=()=>{
+      sdk=new Spotify.Player({name:"Mijn lijsten (tablet)",volume:1,enableMediaSession:true,getOAuthToken:cb=>token().then(cb).catch(fail)});
+      sdk.addListener("ready",({device_id})=>{localId=device_id;ok(device_id)});
+      sdk.addListener("not_ready",()=>{localId=null});
+      sdk.addListener("player_state_changed",s=>{if(isLocal())setNow(fromSdk(s))});
+      sdk.addListener("autoplay_failed",()=>toast("De browser hield het geluid tegen. Tik op afspelen."));
+      const err=t=>({message})=>{const e=new Error(t+" ("+message+")");no(e);if(isLocal())fail(e)};
+      sdk.addListener("initialization_error",err("Deze browser kan Spotify niet afspelen. Gebruik Chrome of kies een ander toestel"));
+      sdk.addListener("authentication_error",err("Aanmelden van de speler mislukt"));
+      sdk.addListener("account_error",err("Voor afspelen is Spotify Premium nodig"));
+      sdk.addListener("playback_error",({message})=>{if(isLocal())toast("Afspelen mislukt ("+message+")")});
+      sdk.connect().then(k=>{if(!k)no(new Error("De speler kon niet verbinden."))});
+    };
+    const s=h("script",{src:"https://sdk.scdn.co/spotify-player.js"});
+    s.onerror=()=>no(new Error("De Spotify-speler kon niet laden. Controleer je internet."));
+    document.head.append(s);
+  });
+  localReady.catch(()=>{});return localReady;
+}
+const idOf=uri=>(uri||"").split(":").pop();
+function fromSdk(s){
+  const t=s&&s.track_window&&s.track_window.current_track;if(!t)return null;
+  return{uri:t.uri,ep:(t.uri||"").includes(":episode:"),name:t.name,sub:(t.artists||[]).map(a=>a.name).filter(Boolean).join(", ")||(t.album&&t.album.name)||"",img:pic(t.album&&t.album.images,60),paused:s.paused,pos:s.position,dur:s.duration,at:Date.now(),ctx:s.context&&s.context.uri,shuf:s.shuffle};
+}
+function fromApi(s){
+  const t=s&&s.item;if(!t)return null;
+  return{uri:t.uri,ep:t.type==="episode",name:t.name,sub:t.type==="episode"?(t.show&&t.show.name)||"":(t.artists||[]).map(a=>a.name).join(", "),img:pic(t.images||(t.album&&t.album.images),60),paused:!s.is_playing,pos:s.progress_ms||0,dur:t.duration_ms,at:Date.now(),ctx:s.context&&s.context.uri,shuf:s.shuffle_state};
+}
+const posNow=()=>now?Math.min(now.dur,now.pos+(now.paused?0:Math.min(Date.now()-now.at,isLocal()?1/0:15000))):0;
+function setNow(n){
+  saveProgress();
+  const key=x=>x?x.uri+x.ctx:"",ch=key(n)!==key(now);
+  now=n;drawFoot();if(ch)markActive();
+}
+let polling=false;
+async function poll(){
+  if(polling||isLocal()||!store.get("tok")||document.hidden)return;polling=true;
+  try{const s=await api("/me/player?additional_types=track,episode");if(!isLocal())setNow(fromApi(s))}catch(e){console.warn(e)}finally{polling=false}
+}
+async function target(){
+  const d=device();if(!d)return localId||Promise.race([initSdk(),wait(15000).then(()=>{throw new Error("De speler reageert niet. Herlaad de pagina.")})]);
+  const list=((await api("/me/player/devices")).devices||[]).filter(x=>x.id);
+  const m=list.find(x=>x.id===d.id)||list.find(x=>x.name===d.name);
+  if(!m)throw new Error("“"+d.name+"” is niet bereikbaar. Open Spotify daar of kies een ander toestel.");
+  return m.id;
+}
+async function play(body,shuffle){
+  if(busy)return;busy=true;
+  if(isLocal()&&sdk)sdk.activateElement();             // moet meteen bij de tik gebeuren
+  document.body.style.cursor="progress";
+  try{
+    const id=await target();
+    for(let i=0;;i++){
+      try{await api("/me/player/play?device_id="+id,{method:"PUT",body});break}
+      catch(e){if(i>=2||![404,500,502,503].includes(e.status))throw e;await wait(900)}
+    }
+    if(shuffle!=null)await api("/me/player/shuffle?state="+shuffle+"&device_id="+id,{method:"PUT"}).catch(console.warn);
+    setTimeout(poll,700);
+  }finally{busy=false;document.body.style.cursor=""}
+}
+async function cmd(local,method,path){
+  try{
+    if(isLocal()){if(sdk){sdk.activateElement();await local()}}
+    else{await api(path+(path.includes("?")?"&":"?")+"device_id="+await target(),{method});setTimeout(poll,500)}
+  }catch(e){fail(e)}
+}
+function seekTo(ms){
+  if(!now)return;ms=Math.round(Math.max(0,Math.min(now.dur-1000,ms)));
+  now.pos=ms;now.at=Date.now();tick();cmd(()=>sdk.seek(ms),"PUT","/me/player/seek?position_ms="+ms);
+}
+const ico=p=>'<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>';
+function drawFoot(){
+  $("foot").hidden=!now;if(!now)return;
+  const im=$("fImg");if(im.getAttribute("src")!==now.img){if(now.img)im.src=now.img;else im.removeAttribute("src")}
+  $("fName").textContent=now.name;$("fSub").textContent=now.sub;
+  const mode=now.ep?"ep":"mu";
+  if($("foot").dataset.mode!==mode){
+    $("foot").dataset.mode=mode;
+    $("bPrev").innerHTML=now.ep?"−15 s":ico("M6 5h2v14H6zM20 5v14L9 12z");$("bPrev").ariaLabel=now.ep?"15 seconden terug":"Vorige";
+    $("bNext").innerHTML=now.ep?"+30 s":ico("M16 5h2v14h-2zM4 5v14l11-7z");$("bNext").ariaLabel=now.ep?"30 seconden vooruit":"Volgende";
+  }
+  $("bShuf").hidden=now.ep;$("bShuf").classList.toggle("act",!!now.shuf);$("bShuf").ariaPressed=String(!!now.shuf);
+  const p=now.paused?"M7 4v16l13-8z":"M6 4h4v16H6zM14 4h4v16h-4z";
+  if($("bPlay").dataset.p!==p){$("bPlay").dataset.p=p;$("bPlay").innerHTML=ico(p);$("bPlay").ariaLabel=now.paused?"Afspelen":"Pauzeren"}
+  $("seek").max=now.dur||1;$("tDur").textContent=fmt(now.dur||0);tick();
+}
+let dragging=false;
+function tick(){if(!now||dragging)return;const p=posNow();$("seek").value=p;$("tPos").textContent=fmt(p)}
+$("bPlay").onclick=()=>now&&cmd(()=>sdk.togglePlay(),"PUT",now.paused?"/me/player/play":"/me/player/pause");
+$("bPrev").onclick=()=>now&&(now.ep?seekTo(posNow()-15000):cmd(()=>sdk.previousTrack(),"POST","/me/player/previous"));
+$("bNext").onclick=()=>now&&(now.ep?seekTo(posNow()+30000):cmd(()=>sdk.nextTrack(),"POST","/me/player/next"));
+$("bShuf").onclick=async()=>{
+  if(!now)return;const v=!now.shuf;
+  try{await api("/me/player/shuffle?state="+v+"&device_id="+await target(),{method:"PUT"});store.set("shuf",v);if(now){now.shuf=v;drawFoot()}}catch(e){fail(e)}
+};
+$("seek").oninput=e=>{dragging=true;$("tPos").textContent=fmt(+e.target.value)};
+$("seek").onchange=e=>{dragging=false;seekTo(+e.target.value)};
+
+/* ---------- Beluisterd en voortgang (aanvulling op Spotify) ---------- */
+function setDone(id,v){const d=store.get("done",{});if(v)d[id]=1;else delete d[id];store.set("done",d)}
+function saveProgress(){
+  if(!now||!now.ep||!now.dur)return;
+  const id=idOf(now.uri),p=posNow(),pr=store.get("prog",{});
+  if(now.dur-p<20000){if(!store.get("done",{})[id]){setDone(id,true);const x=document.querySelector('.row[data-uri="'+now.uri+'"]');if(x)x.remove()}delete pr[id]}
+  else if(p>5000)pr[id]=Math.round(p);
+  store.set("prog",pr);
+}
+const heard=e=>!!(e.resume_point&&e.resume_point.fully_played)||!!store.get("done",{})[e.id];
+const resume=e=>Math.max((e.resume_point&&e.resume_point.resume_position_ms)||0,store.get("prog",{})[e.id]||0);
+
+/* ---------- Schermen ---------- */
+let view="home",shown=null,gen=0;
+const lists=()=>store.get("lists",[]);
+const cache=new Map();
+function screen(name,title,back){
+  view=name;gen++;$("title").textContent=title;$("back").hidden=!back;
+  const on=!!store.get("tok");$("edit").hidden=!on||name!=="home";$("dev").hidden=!on||name==="dev";
+  $("dev").textContent=device()?"Speelt op: "+device().name:"Speelt op: deze tablet";
+  $("main").scrollTop=0;return gen;
+}
+$("back").onclick=()=>history.state?history.back():home();
+$("edit").onclick=()=>go("edit");
+$("dev").onclick=()=>go("dev");
+function go(v,arg){history.pushState({v,arg},"");route(history.state)}
+function route(s){
+  if(!store.get("tok"))return showSetup();
+  if(!s)return home();
+  if(s.v==="edit")return editView();if(s.v==="dev")return devView();
+  const l=lists().find(x=>x.uri===s.arg);l?showView(l):home();
+}
+addEventListener("popstate",e=>route(e.state));
+
+function showSetup(msg){
+  screen("setup","Mijn lijsten instellen");
+  const okHost=location.protocol==="https:"||location.hostname==="127.0.0.1";
+  if(!okHost)return $("main").replaceChildren(h("div",{class:"form"},h("p",{},"Dit bestand moet op een https-adres staan. Spotify laat aanmelden vanaf een los bestand niet toe.")));
+  const inp=h("input",{id:"cid",value:store.get("cid",""),autocomplete:"off",spellcheck:false,placeholder:"32 tekens"});
+  $("main").replaceChildren(h("form",{class:"form",onsubmit:e=>{
+      e.preventDefault();const v=inp.value.trim();
+      if(!/^[0-9a-f]{32}$/i.test(v))return toast("Een Client ID telt 32 tekens (cijfers en a tot f).");
+      store.set("cid",v);login().catch(fail);
+    }},
+    msg&&h("p",{style:"color:var(--bad)"},msg),
+    h("ol",{},
+      h("li",{},"Open ",h("a",{href:"https://developer.spotify.com/dashboard",target:"_blank",rel:"noopener"},"developer.spotify.com/dashboard")," en meld je aan met je Spotify-account."),
+      h("li",{},"Maak een app aan. Kies bij API’s: Web API en Web Playback SDK."),
+      h("li",{},"Vul als Redirect URI exact dit in: ",h("code",{},REDIRECT)),
+      h("li",{},"Kopieer de Client ID van je app en plak die hieronder. De Client Secret heb je niet nodig.")),
+    h("label",{htmlFor:"cid"},"Client ID"),inp,
+    h("p",{},h("button",{class:"main"},"Aanmelden bij Spotify"))));
+}
+
+function home(){
+  const g=screen("home","Mijn lijsten"),ls=lists();
+  if(!ls.length)return $("main").replaceChildren(h("div",{class:"center"},h("p",{},"Je hebt nog geen lijsten gekozen."),h("button",{class:"main",onclick:()=>go("edit")},"Lijsten kiezen")));
+  $("main").replaceChildren(h("div",{class:"grid"},ls.map(l=>{
+    const pod=l.type==="show",sub=h("div",{class:"sub"},pod?"Podcast":l.type==="album"?"Album":"Afspeellijst");
+    const b=h("button",{class:"tile",onclick:()=>pod?go("show",l.uri):playList(l)},cover(l.img),h("div",{class:"tx"},h("div",{class:"nm"},l.name),sub));
+    b.dataset.uri=l.uri;
+    if(pod)episodes(l).then(r=>{
+      if(g!==gen)return;const n=r.items.filter(e=>!heard(e)).length;
+      sub.textContent=n?n+(r.next?"+":"")+" niet beluisterd":r.next?"Oudere afleveringen beschikbaar":"Alles beluisterd";sub.classList.toggle("new",n>0);
+    }).catch(()=>{if(g===gen)sub.textContent="Kon afleveringen niet ophalen"});
+    return b;
+  })));
+  markActive();
+}
+function markActive(){document.querySelectorAll("[data-uri]").forEach(e=>e.classList.toggle("on",!!now&&(e.dataset.uri===now.uri||e.dataset.uri===now.ctx)))}
+function playList(l){
+  if(now&&now.ctx===l.uri)return $("bPlay").onclick();
+  const shuf=store.get("shuf",true),body={context_uri:l.uri};
+  if(shuf&&l.total>1)body.offset={position:Math.floor(Math.random()*l.total)};
+  play(body,shuf).catch(e=>{
+    if(e.status)toast("Deze lijst start hier niet: "+e.message,"Open in Spotify",()=>location.assign(l.uri));else fail(e);
+  });
+}
+async function episodes(l,next){
+  const c=cache.get(l.uri);
+  if(!next&&c&&Date.now()-c.t<600000)return c;
+  const j=await api(next||"/shows/"+idOf(l.uri)+"/episodes?limit=50");
+  const r={items:(next&&c?c.items:[]).concat((j.items||[]).filter(Boolean)),next:j.next,t:Date.now()};
+  cache.set(l.uri,r);return r;
+}
+async function showView(l){
+  const g=screen("show",l.name,true);shown=l;
+  $("main").replaceChildren(h("p",{class:"center"},"Afleveringen laden…"));
+  try{
+    const r=await episodes(l);if(g!==gen)return;
+    drawEpisodes(l,r);
+  }catch(e){if(g===gen)$("main").replaceChildren(h("div",{class:"center"},h("p",{},e.message),h("button",{onclick:()=>showView(l)},"Opnieuw proberen")))}
+}
+function drawEpisodes(l,r){
+  const open=r.items.filter(e=>!heard(e));
+  const rows=open.map(e=>{
+    const p=resume(e),left=e.duration_ms-p;
+    const d=e.release_date?new Date(e.release_date+(e.release_date.length===10?"T12:00":"")).toLocaleDateString("nl-BE",{day:"numeric",month:"long",year:"numeric"}):"";
+    const row=h("div",{class:"row"},
+      h("button",{class:"main sq",ariaLabel:"Speel "+e.name,onclick:()=>now&&now.uri===e.uri?$("bPlay").onclick():play({uris:[e.uri],position_ms:resume(e)}).catch(fail)},"▶"),
+      h("div",{class:"tx"},h("div",{class:"nm"},e.name),h("div",{class:"sub"},[d,p>0?"nog "+Math.max(1,Math.round(left/60000))+" min":Math.round(e.duration_ms/60000)+" min"].filter(Boolean).join(" · ")),
+        p>0&&h("div",{class:"bar"},h("i",{style:"width:"+Math.min(100,p/e.duration_ms*100)+"%"}))),
+      h("button",{ariaLabel:"Markeer als beluisterd: "+e.name,onclick:()=>{setDone(e.id,true);row.remove();
+        toast("Gemarkeerd als beluisterd.","Ongedaan maken",()=>{setDone(e.id,false);if(view==="show"&&shown===l)drawEpisodes(l,r)})}},"Beluisterd"));
+    row.dataset.uri=e.uri;return row;
+  });
+  $("main").replaceChildren(...(rows.length?rows:[h("p",{class:"center"},r.next?"Geen onbeluisterde afleveringen bij de recentste "+r.items.length+".":"Alles beluisterd.")]));
+  if(r.next){const b=h("button",{style:"margin-top:14px",onclick:async()=>{b.disabled=true;const g=gen;try{const n=await episodes(l,r.next);if(g===gen){const y=$("main").scrollTop;drawEpisodes(l,n);$("main").scrollTop=y}}catch(e){b.disabled=false;fail(e)}}},"Oudere afleveringen laden");$("main").append(b)}
+  markActive();
+}
+
+/* ---------- Lijsten kiezen ---------- */
+function parse(s){
+  const m=s.trim().match(/(?:open\.spotify\.com\/(?:intl-[a-z-]+\/)?|spotify:)(playlist|show|album)[\/:]([A-Za-z0-9]{22})/);
+  return m&&{type:m[1],id:m[2],uri:"spotify:"+m[1]+":"+m[2]};
+}
+const fromItem=(type,o)=>({type,uri:o.uri||"spotify:"+type+":"+o.id,name:o.name,img:pic(o.images),total:type==="show"?0:((o.items||o.tracks||{}).total||0)});
+async function lookup(p){
+  try{return fromItem(p.type,await api("/"+p.type+"s/"+p.id))}
+  catch(e){
+    if(![403,404].includes(e.status))throw e;
+    // Lijsten van Spotify zelf geeft de API niet vrij: naam en hoes via oEmbed
+    let o={};try{o=await(await fetch("https://open.spotify.com/oembed?url="+encodeURIComponent("https://open.spotify.com/"+p.type+"/"+p.id))).json()}catch{}
+    return{type:p.type,uri:p.uri,name:o.title||"",img:o.thumbnail_url||"",total:0};
+  }
+}
+function addList(l){
+  const ls=lists();
+  if(ls.some(x=>x.uri===l.uri)){toast("Deze lijst staat er al op.");return false}
+  if(ls.length>=MAX){toast("Er passen maximaal "+MAX+" lijsten op het scherm.");return false}
+  store.set("lists",[...ls,l]);return true;
+}
+function editView(){
+  const g=screen("edit","Lijsten kiezen",true);
+  const mine=h("div"),lib=h("div",{},h("p",{class:"center"},"Je bibliotheek laden…"));let all=[];
+  const link=h("input",{placeholder:"Plak een Spotify-link",ariaLabel:"Spotify-link",autocomplete:"off"});
+  const refresh=()=>{drawMine();drawLib()};
+  function drawMine(){
+    const ls=lists(),mv=(i,d)=>{const a=lists();[a[i],a[i+d]]=[a[i+d],a[i]];store.set("lists",a);drawMine()};
+    mine.replaceChildren(h("h2",{},"Op je scherm ("+ls.length+" van "+MAX+")"),...ls.map((l,i)=>{
+      const nm=h("input",{value:l.name,ariaLabel:"Naam",style:"width:100%;min-height:46px;background:transparent;border:1px solid var(--line);border-radius:10px;padding:0 10px",
+        onchange:()=>{const a=lists();a[i].name=nm.value.trim()||a[i].name;store.set("lists",a);nm.value=a[i].name}});
+      return h("div",{class:"row"},cover(l.img),h("div",{class:"tx"},nm),
+        h("button",{class:"sq",ariaLabel:"Omhoog",disabled:!i,onclick:()=>mv(i,-1)},"↑"),
+        h("button",{class:"sq",ariaLabel:"Omlaag",disabled:i===ls.length-1,onclick:()=>mv(i,1)},"↓"),
+        h("button",{onclick:()=>{store.set("lists",lists().filter(x=>x.uri!==l.uri));refresh()}},"Verwijderen"));
+    }),!ls.length&&h("p",{class:"sub"},"Nog niets gekozen."));
+  }
+  function drawLib(){
+    const have=new Set(lists().map(x=>x.uri));
+    const sec=(t,type)=>{const a=all.filter(x=>x.type===type);return[h("h2",{},t),...a.map(l=>h("div",{class:"row"},cover(l.img),h("div",{class:"tx"},h("div",{class:"nm"},l.name)),
+      h("button",{disabled:have.has(l.uri),onclick:()=>{if(addList(l))refresh()}},have.has(l.uri)?"Toegevoegd":"Toevoegen"))),...(a.length?[]:[h("p",{class:"sub"},"Niets gevonden.")])]};
+    lib.replaceChildren(...sec("Je podcasts","show"),...sec("Je afspeellijsten","playlist"));
+  }
+  const form=h("form",{class:"add",onsubmit:async e=>{
+    e.preventDefault();const p=parse(link.value);
+    if(!p)return toast("Dit is geen link naar een afspeellijst, album of podcast. Kopieer de link via Delen in Spotify.");
+    btn.disabled=true;
+    try{const l=await lookup(p);l.name=l.name||"Naamloze lijst";if(addList(l)){link.value="";refresh()}}catch(x){fail(x)}finally{btn.disabled=false}
+  }},link),btn=h("button",{class:"main"},"Toevoegen");form.append(btn);
+  $("main").replaceChildren(mine,h("h2",{},"Lijst van Spotify toevoegen"),h("p",{class:"sub"},"Kies in Spotify bij de lijst: Delen, Link kopiëren."),form,lib,
+    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")));
+  drawMine();
+  const pages=async p=>{let out=[],n=p;for(let i=0;n&&i<6;i++){const j=await api(n);out=out.concat(j.items||[]);n=j.next}return out.filter(Boolean)};
+  Promise.all([pages("/me/shows?limit=50"),pages("/me/playlists?limit=50")]).then(([s,p])=>{
+    if(g!==gen)return;all=[...s.map(x=>x.show).filter(Boolean).map(x=>fromItem("show",x)),...p.map(x=>fromItem("playlist",x))];drawLib();
+  }).catch(e=>{if(g===gen)lib.replaceChildren(h("p",{class:"center"},e.message))});
+}
+
+/* ---------- Toestel kiezen ---------- */
+async function devView(){
+  const g=screen("dev","Waar wil je luisteren?",true),box=h("div"),cur=device();
+  const pick=async d=>{
+    if(!d&&sdk)sdk.activateElement();
+    if((d&&d.id)===(cur&&cur.id)){history.back();return}
+    const was=now&&!now.paused;if(d)store.set("device",d);else store.del("device");
+    if(was)try{await api("/me/player",{method:"PUT",body:{device_ids:[await target()],play:true}})}catch(e){fail(e)}
+    else setNow(null);
+    if(!d)initSdk().catch(fail);setTimeout(poll,800);
+    if(history.state)history.back();else home();
+  };
+  const row=(name,sub,d,on)=>h("div",{class:"row"+(on?" on":"")},h("div",{class:"tx"},h("div",{class:"nm"},name),h("div",{class:"sub"},sub)),h("button",{class:on?"":"main",onclick:()=>pick(d)},on?"Gekozen":"Kiezen"));
+  $("main").replaceChildren(row("Deze tablet","Speelt in dit scherm, zonder de Spotify-app",null,!cur),box);
+  box.append(h("p",{class:"center"},"Andere toestellen zoeken…"));
+  try{
+    const ds=((await api("/me/player/devices")).devices||[]).filter(d=>d.id&&d.id!==localId&&!d.is_restricted);if(g!==gen)return;
+    box.replaceChildren(...ds.map(d=>row(d.name,"Spotify Connect",{id:d.id,name:d.name},!!cur&&cur.id===d.id)),
+      h("p",{class:"sub"},"Staat je toestel er niet bij? Open daar even Spotify."),h("button",{onclick:devView},"Opnieuw zoeken"));
+  }catch(e){if(g===gen)box.replaceChildren(h("p",{class:"center"},e.message))}
+}
+
+/* ---------- Start ---------- */
+(async()=>{
+  const q=new URLSearchParams(location.search);
+  if(q.has("code")||q.has("error")){
+    const p=store.get("pkce");store.del("pkce");history.replaceState(null,"",REDIRECT);
+    if(q.has("error"))return showSetup("Spotify gaf geen toestemming. Probeer opnieuw.");
+    if(!p||p.state!==q.get("state")){if(!store.get("tok"))return showSetup("De aanmelding klopte niet. Probeer opnieuw.")}
+    else try{await tokenReq({grant_type:"authorization_code",code:q.get("code"),redirect_uri:REDIRECT,code_verifier:p.verifier})}catch(e){return showSetup(e.message)}
+  }
+  if(!store.get("tok"))return showSetup();
+  route(history.state);
+  if(isLocal())initSdk().catch(()=>{});else poll();
+  setInterval(tick,1000);setInterval(saveProgress,10000);setInterval(poll,5000);
+  addEventListener("visibilitychange",()=>{if(document.hidden)saveProgress();else poll()});
+  addEventListener("pagehide",saveProgress);
+})();
+</script>
+</body>
+</html>
