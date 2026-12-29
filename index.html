@@ -23,12 +23,13 @@ header{display:flex;align-items:center;gap:10px;padding:10px 14px}
 h1{font-size:21px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 h2{font-size:18px;margin:24px 0 8px}
 main{flex:1;overflow-y:auto;padding:2px 14px 14px;overscroll-behavior:contain}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));grid-auto-rows:minmax(92px,1fr);gap:10px;min-height:100%}
-.tile{display:block;padding:0;text-align:left;overflow:hidden;border-width:2px;container-type:size}
-.in{display:flex;align-items:center;gap:12px;height:100%;padding-right:12px}
-.tile.on{border-color:var(--acc)}
-.tile .cov{height:100%;width:min(100cqh,45cqw);flex:none}
-@container (min-height:190px){.in{flex-direction:column;align-items:stretch;gap:0;padding:0}.tile .cov{width:100%;height:auto;flex:1;min-height:0;object-fit:contain;background:#10131b}.in .tx{flex:none;padding:10px 12px}.in .nm{-webkit-line-clamp:1}}
+.grid{display:grid;grid-template-columns:repeat(var(--c,3),var(--w,180px));gap:18px 22px;justify-content:start;padding-top:6px}
+.tile{display:block;padding:0;min-height:0;text-align:left;background:none;border:0;border-radius:8px;min-width:0}
+.tile:active{background:none;opacity:.75}
+.tile .cov{width:100%;height:auto;aspect-ratio:1;border-radius:8px;margin-bottom:8px}
+.tile.on .cov{outline:3px solid var(--acc);outline-offset:2px}
+.tile.on .nm{color:var(--acc)}
+.tile .nm,.tile .sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cov{background:var(--line);object-fit:cover;display:block}
 .tx{min-width:0;flex:1}
 .nm{font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -348,16 +349,25 @@ function home(){
   if(!ls.length)return $("main").replaceChildren(h("div",{class:"center"},h("p",{},"Je hebt nog geen lijsten gekozen."),h("button",{class:"main",onclick:()=>go("edit")},"Lijsten kiezen")));
   $("main").replaceChildren(h("div",{class:"grid"},ls.map(l=>{
     const pod=l.type==="show",sub=h("div",{class:"sub"},pod?"Podcast":l.type==="album"?"Album":"Afspeellijst");
-    const b=h("button",{class:"tile",onclick:()=>pod?go("show",l.uri):playList(l)},h("div",{class:"in"},cover(l.img),h("div",{class:"tx"},h("div",{class:"nm"},l.name),sub)));
+    const b=h("button",{class:"tile",onclick:()=>pod?go("show",l.uri):playList(l)},cover(l.img),h("div",{class:"nm"},l.name),sub);
     b.dataset.uri=l.uri;
     if(pod)episodes(l).then(r=>{
       if(g!==gen)return;const n=r.items.filter(e=>!heard(e)).length;
-      sub.textContent=n?n+(r.next?"+":"")+" niet beluisterd":r.next?"Oudere afleveringen beschikbaar":"Alles beluisterd";sub.classList.toggle("new",n>0);
+      sub.textContent=n?n+(r.next?"+":"")+" niet beluisterd":r.next?"Recente beluisterd":"Alles beluisterd";sub.classList.toggle("new",n>0);
     }).catch(()=>{if(g===gen)sub.textContent="Kon afleveringen niet ophalen"});
     return b;
   })));
-  markActive();
+  fit();markActive();
 }
+// Grootste hoes waarbij alle lijsten samen op het scherm passen
+function fit(){
+  const g=document.querySelector(".grid");if(!g)return;
+  const n=g.children.length,W=$("main").clientWidth-28,H=$("main").clientHeight-20;let best=0,cols=1;
+  for(let c=1;c<=n;c++){const rows=Math.ceil(n/c),w=Math.min((W-22*(c-1))/c,(H-18*(rows-1))/rows-56);if(w>best){best=w;cols=c}}
+  if(best<100){best=100;cols=Math.max(1,Math.min(cols,Math.floor((W+22)/122)))}
+  g.style.setProperty("--w",Math.floor(Math.min(best,300))+"px");g.style.setProperty("--c",cols);
+}
+new ResizeObserver(fit).observe($("main"));
 function markActive(){document.querySelectorAll("[data-uri]").forEach(e=>e.classList.toggle("on",!!now&&(e.dataset.uri===now.uri||e.dataset.uri===now.ctx)))}
 function playList(l){
   if(now&&now.ctx===l.uri)return $("bPlay").onclick();
@@ -450,7 +460,7 @@ function editView(){
     try{const l=await lookup(p);l.name=l.name||"Naamloze lijst";if(addList(l)){link.value="";refresh()}}catch(x){fail(x)}finally{btn.disabled=false}
   }},link),btn=h("button",{class:"main"},"Toevoegen");form.append(btn);
   $("main").replaceChildren(mine,h("h2",{},"Lijst van Spotify toevoegen"),h("p",{class:"sub"},"Kies in Spotify bij de lijst: Delen, Link kopiëren."),form,lib,
-    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"Versie 2"));
+    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"Versie 3"));
   drawMine();
   const pages=async p=>{let out=[],n=p;for(let i=0;n&&i<6;i++){const j=await api(n);out=out.concat(j.items||[]);n=j.next}return out.filter(Boolean)};
   Promise.all([pages("/me/shows?limit=50"),pages("/me/playlists?limit=50")]).then(([s,p])=>{
