@@ -23,10 +23,12 @@ header{display:flex;align-items:center;gap:10px;padding:10px 14px}
 h1{font-size:21px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 h2{font-size:18px;margin:24px 0 8px}
 main{flex:1;overflow-y:auto;padding:2px 14px 14px;overscroll-behavior:contain}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));grid-auto-rows:minmax(92px,1fr);gap:10px;min-height:100%;max-height:560px}
-.tile{display:flex;align-items:center;gap:12px;padding:0 12px 0 0;text-align:left;overflow:hidden;border-width:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));grid-auto-rows:minmax(92px,1fr);gap:10px;min-height:100%}
+.tile{display:block;padding:0;text-align:left;overflow:hidden;border-width:2px;container-type:size}
+.in{display:flex;align-items:center;gap:12px;height:100%;padding-right:12px}
 .tile.on{border-color:var(--acc)}
-.tile .cov{height:100%;width:92px;flex:none;border-radius:0}
+.tile .cov{height:100%;width:min(100cqh,45cqw);flex:none}
+@container (min-height:190px){.in{flex-direction:column;align-items:stretch;gap:0;padding:0}.tile .cov{width:100%;height:auto;flex:1;min-height:0;object-fit:contain;background:#10131b}.in .tx{flex:none;padding:10px 12px}.in .nm{-webkit-line-clamp:1}}
 .cov{background:var(--line);object-fit:cover;display:block}
 .tx{min-width:0;flex:1}
 .nm{font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -105,7 +107,7 @@ function toast(msg,label,fn){
   if(label)t.append(h("button",{onclick:()=>{t.hidden=true;fn()}},label));
   t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,label?8000:5000);
 }
-const fail=e=>{console.error(e);toast(e.message||"Er ging iets mis.")};
+const fail=e=>{console.error(e);e.device?toast(e.message,"Toestel kiezen",()=>go("dev")):toast(e.message||"Er ging iets mis.")};
 
 /* ---------- Aanmelden (PKCE, zonder geheime sleutel) ---------- */
 const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -149,27 +151,48 @@ async function api(path,opt={},again){
 let sdk,localId,localReady,now=null,busy=false;
 const device=()=>store.get("device",null);           // null = deze tablet
 const isLocal=()=>!device();
-function initSdk(){
-  if(localReady)return localReady;
-  localReady=new Promise((ok,no)=>{
-    window.onSpotifyWebPlaybackSDKReady=()=>{
-      sdk=new Spotify.Player({name:"Mijn lijsten (tablet)",volume:1,enableMediaSession:true,getOAuthToken:cb=>token().then(cb).catch(fail)});
-      sdk.addListener("ready",({device_id})=>{localId=device_id;ok(device_id)});
-      sdk.addListener("not_ready",()=>{localId=null});
-      sdk.addListener("player_state_changed",s=>{if(isLocal())setNow(fromSdk(s))});
-      sdk.addListener("autoplay_failed",()=>toast("De browser hield het geluid tegen. Tik op afspelen."));
-      const err=t=>({message})=>{const e=new Error(t+" ("+message+")");no(e);if(isLocal())fail(e)};
-      sdk.addListener("initialization_error",err("Deze browser kan Spotify niet afspelen. Gebruik Chrome of kies een ander toestel"));
-      sdk.addListener("authentication_error",err("Aanmelden van de speler mislukt"));
-      sdk.addListener("account_error",err("Voor afspelen is Spotify Premium nodig"));
-      sdk.addListener("playback_error",({message})=>{if(isLocal())toast("Afspelen mislukt ("+message+")")});
-      sdk.connect().then(k=>{if(!k)no(new Error("De speler kon niet verbinden."))});
-    };
+let scriptReady;
+function loadScript(){
+  return scriptReady=scriptReady||new Promise((ok,no)=>{
+    window.onSpotifyWebPlaybackSDKReady=ok;
     const s=h("script",{src:"https://sdk.scdn.co/spotify-player.js"});
-    s.onerror=()=>no(new Error("De Spotify-speler kon niet laden. Controleer je internet."));
+    s.onerror=()=>{scriptReady=null;s.remove();no(new Error("De Spotify-speler kon niet laden. Controleer je internet."))};
     document.head.append(s);
   });
-  localReady.catch(()=>{});return localReady;
+}
+function initSdk(fresh){
+  if(localReady&&!fresh)return localReady;
+  if(sdk){const old=sdk;sdk=null;localId=null;old.disconnect()}
+  const p=localReady=(async()=>{
+    await loadScript();
+    return new Promise((ok,no)=>{
+      const pl=sdk=new Spotify.Player({name:"Mijn lijsten (dit scherm)",volume:1,enableMediaSession:true,getOAuthToken:cb=>token().then(cb).catch(fail)});
+      const on=(ev,fn)=>pl.addListener(ev,x=>{if(pl===sdk)fn(x)});
+      on("ready",({device_id})=>{localId=device_id;pl.wasReady=true;ok(device_id)});
+      on("not_ready",()=>{localId=null});
+      on("player_state_changed",s=>{if(!isLocal())return;const n=fromSdk(s);if(n)setNow(n);else if(now)setNow({...now,pos:posNow(),at:Date.now(),paused:true})});
+      on("autoplay_failed",()=>toast("De browser hield het geluid tegen. Tik op afspelen."));
+      const err=t=>({message})=>{const e=new Error(t+" ("+message+")");no(e);if(isLocal())fail(e)};
+      on("initialization_error",err("Deze browser kan Spotify niet afspelen. Gebruik Chrome of kies een ander toestel"));
+      on("authentication_error",err("Aanmelden van de speler mislukt"));
+      on("account_error",err("Voor afspelen is Spotify Premium nodig"));
+      on("playback_error",({message})=>{if(isLocal())toast("Afspelen mislukt ("+message+")")});
+      pl.activateElement();
+      pl.connect().then(k=>{if(!k)no(new Error("De speler kon niet verbinden."))});
+      setTimeout(()=>no(new Error("De speler reageert niet. Herlaad de pagina.")),15000);
+    });
+  })();
+  p.catch(()=>{if(localReady===p)localReady=null});return p;
+}
+// Android meldt de speler soms te laat of niet meer aan: overdragen en wachten tot Spotify hem kent
+async function register(id){
+  for(let i=0;i<8;i++){
+    try{await api("/me/player",{method:"PUT",body:{device_ids:[id],play:false}})}catch(e){if(![404,500,502,503].includes(e.status))throw e}
+    await wait(600);
+    const ds=(await api("/me/player/devices")).devices||[];
+    if(ds.some(d=>d.id===id))return true;
+  }
+  return false;
 }
 const idOf=uri=>(uri||"").split(":").pop();
 function fromSdk(s){
@@ -192,10 +215,10 @@ async function poll(){
   try{const s=await api("/me/player?additional_types=track,episode");if(!isLocal())setNow(fromApi(s))}catch(e){console.warn(e)}finally{polling=false}
 }
 async function target(){
-  const d=device();if(!d)return localId||Promise.race([initSdk(),wait(15000).then(()=>{throw new Error("De speler reageert niet. Herlaad de pagina.")})]);
+  const d=device();if(!d)return localId||initSdk(!!localReady&&!!sdk&&sdk.wasReady);
   const list=((await api("/me/player/devices")).devices||[]).filter(x=>x.id);
   const m=list.find(x=>x.id===d.id)||list.find(x=>x.name===d.name);
-  if(!m)throw new Error("“"+d.name+"” is niet bereikbaar. Open Spotify daar of kies een ander toestel.");
+  if(!m)throw new Error("“"+d.name+"” is niet bereikbaar. Open Spotify daar en probeer opnieuw.");
   return m.id;
 }
 async function play(body,shuffle){
@@ -203,10 +226,21 @@ async function play(body,shuffle){
   if(isLocal()&&sdk)sdk.activateElement();             // moet meteen bij de tik gebeuren
   document.body.style.cursor="progress";
   try{
-    const id=await target();
-    for(let i=0;;i++){
-      try{await api("/me/player/play?device_id="+id,{method:"PUT",body});break}
-      catch(e){if(i>=2||![404,500,502,503].includes(e.status))throw e;await wait(900)}
+    let id=await target();
+    const start=()=>api("/me/player/play?device_id="+id,{method:"PUT",body}),soft=e=>[404,500,502,503].includes(e.status);
+    try{await start()}catch(e){
+      if(!soft(e))throw e;
+      if(!isLocal()){await wait(900);await start()}
+      else{
+        toast("Speler opnieuw verbinden…");
+        let ok=false;
+        for(let i=0;i<2&&!ok;i++){
+          if(i){id=await initSdk(true)}
+          if(await register(id))try{await start();ok=true}catch(x){if(!soft(x))throw x}
+        }
+        if(!ok){const x=new Error("Deze browser raakt niet verbonden met Spotify. Kies een ander toestel.");x.device=true;throw x}
+        $("toast").hidden=true;
+      }
     }
     if(shuffle!=null)await api("/me/player/shuffle?state="+shuffle+"&device_id="+id,{method:"PUT"}).catch(console.warn);
     setTimeout(poll,700);
@@ -240,7 +274,12 @@ function drawFoot(){
 }
 let dragging=false;
 function tick(){if(!now||dragging)return;const p=posNow();$("seek").value=p;$("tPos").textContent=fmt(p)}
-$("bPlay").onclick=()=>now&&cmd(()=>sdk.togglePlay(),"PUT",now.paused?"/me/player/play":"/me/player/pause");
+async function toggleLocal(){
+  if(await sdk.getCurrentState())return sdk.togglePlay();
+  const pos=Math.round(posNow());
+  await play(now.ctx&&!now.ep?{context_uri:now.ctx,offset:{uri:now.uri},position_ms:pos}:{uris:[now.uri],position_ms:pos});
+}
+$("bPlay").onclick=()=>now&&cmd(toggleLocal,"PUT",now.paused?"/me/player/play":"/me/player/pause");
 $("bPrev").onclick=()=>now&&(now.ep?seekTo(posNow()-15000):cmd(()=>sdk.previousTrack(),"POST","/me/player/previous"));
 $("bNext").onclick=()=>now&&(now.ep?seekTo(posNow()+30000):cmd(()=>sdk.nextTrack(),"POST","/me/player/next"));
 $("bShuf").onclick=async()=>{
@@ -309,7 +348,7 @@ function home(){
   if(!ls.length)return $("main").replaceChildren(h("div",{class:"center"},h("p",{},"Je hebt nog geen lijsten gekozen."),h("button",{class:"main",onclick:()=>go("edit")},"Lijsten kiezen")));
   $("main").replaceChildren(h("div",{class:"grid"},ls.map(l=>{
     const pod=l.type==="show",sub=h("div",{class:"sub"},pod?"Podcast":l.type==="album"?"Album":"Afspeellijst");
-    const b=h("button",{class:"tile",onclick:()=>pod?go("show",l.uri):playList(l)},cover(l.img),h("div",{class:"tx"},h("div",{class:"nm"},l.name),sub));
+    const b=h("button",{class:"tile",onclick:()=>pod?go("show",l.uri):playList(l)},h("div",{class:"in"},cover(l.img),h("div",{class:"tx"},h("div",{class:"nm"},l.name),sub)));
     b.dataset.uri=l.uri;
     if(pod)episodes(l).then(r=>{
       if(g!==gen)return;const n=r.items.filter(e=>!heard(e)).length;
@@ -411,7 +450,7 @@ function editView(){
     try{const l=await lookup(p);l.name=l.name||"Naamloze lijst";if(addList(l)){link.value="";refresh()}}catch(x){fail(x)}finally{btn.disabled=false}
   }},link),btn=h("button",{class:"main"},"Toevoegen");form.append(btn);
   $("main").replaceChildren(mine,h("h2",{},"Lijst van Spotify toevoegen"),h("p",{class:"sub"},"Kies in Spotify bij de lijst: Delen, Link kopiëren."),form,lib,
-    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")));
+    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"Versie 2"));
   drawMine();
   const pages=async p=>{let out=[],n=p;for(let i=0;n&&i<6;i++){const j=await api(n);out=out.concat(j.items||[]);n=j.next}return out.filter(Boolean)};
   Promise.all([pages("/me/shows?limit=50"),pages("/me/playlists?limit=50")]).then(([s,p])=>{
@@ -427,7 +466,7 @@ async function devView(){
     if((d&&d.id)===(cur&&cur.id)){history.back();return}
     const was=now&&!now.paused;if(d)store.set("device",d);else store.del("device");
     if(was)try{await api("/me/player",{method:"PUT",body:{device_ids:[await target()],play:true}})}catch(e){fail(e)}
-    else setNow(null);
+    else{saveProgress();setNow(null)}
     if(!d)initSdk().catch(fail);setTimeout(poll,800);
     if(history.state)history.back();else home();
   };
@@ -437,7 +476,7 @@ async function devView(){
   try{
     const ds=((await api("/me/player/devices")).devices||[]).filter(d=>d.id&&d.id!==localId&&!d.is_restricted);if(g!==gen)return;
     box.replaceChildren(...ds.map(d=>row(d.name,"Spotify Connect",{id:d.id,name:d.name},!!cur&&cur.id===d.id)),
-      h("p",{class:"sub"},"Staat je toestel er niet bij? Open daar even Spotify."),h("button",{onclick:devView},"Opnieuw zoeken"));
+      h("p",{class:"sub"},"Staat je toestel er niet bij? Open daar even Spotify."),h("p",{class:"sub"},"Werkt deze tablet zelf niet? Open de Spotify-app één keer, kom terug en kies de tablet in deze lijst. De app speelt dan op de achtergrond, jij bedient alles hier."),h("div",{style:"display:flex;gap:10px"},h("button",{onclick:()=>location.assign("spotify:")},"Spotify-app openen"),h("button",{onclick:devView},"Opnieuw zoeken")));
   }catch(e){if(g===gen)box.replaceChildren(h("p",{class:"center"},e.message))}
 }
 
