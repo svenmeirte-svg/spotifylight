@@ -47,6 +47,10 @@ Er is geen server, database of buildstap. Synchroniseren is optioneel en loopt v
 
 Wijzig `index.html` en verhoog het versienummer onderaan **Instellingen** (tandwiel) (zoek op `Versie`). Na een wijziging op `main` kan het enkele minuten duren voor de pagina bijgewerkt is.
 
+## SpotifyRetro (proef)
+
+De map `retro/` bevat dezelfde app met het uiterlijk van een cassettedeck: `https://svenmeirte-svg.github.io/spotifylight/retro/`. Ze gebruikt dezelfde aanmelding, tegels en boeken en deelt `boeken.js` en `qrcode.js`. Aanmelden doe je in SpotifyLight zelf. `retro/index.html` is een kopie: neem wijzigingen aan `index.html` daar ook over.
+
 ## Versies
 
 | Versie | Datum | Wijziging |
