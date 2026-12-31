@@ -49,7 +49,7 @@ Wijzig `index.html` en verhoog het versienummer onderaan **Instellingen** (tandw
 
 ## SpotifyRetro (proef)
 
-De map `retro/` bevat dezelfde app met het uiterlijk van een cassettedeck: `https://svenmeirte-svg.github.io/spotifylight/retro/`. Ze gebruikt dezelfde aanmelding, tegels en boeken en deelt `boeken.js` en `qrcode.js`. Aanmelden doe je in SpotifyLight zelf. `retro/index.html` is een kopie: neem wijzigingen aan `index.html` daar ook over.
+De map `retro/` bevat dezelfde app met het uiterlijk van een cassettedeck: `https://svenmeirte-svg.github.io/spotifylight/retro/`. Ze gebruikt dezelfde aanmelding, tegels en boeken en deelt `boeken.js` en `qrcode.js`. Aanmelden doe je in SpotifyLight zelf. `retro/index.html` is een kopie: neem wijzigingen aan `index.html` daar ook over. Verhoog bij elke wijziging ook `?v=` achter `retro.css`, `retro.js` en `boeken.js` in `retro/index.html`. Anders kan een browser een nieuwe pagina met een oud script uit zijn cache combineren.
 
 ## Versies
 

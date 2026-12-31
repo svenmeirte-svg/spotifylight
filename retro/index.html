@@ -84,7 +84,7 @@ button.row{width:100%;text-align:left;background:none;border:0;border-bottom:1px
 #bfoot .bfTop{flex-basis:100%;display:flex;align-items:center;gap:12px}.bfTop .bar{flex:1;max-width:none;margin:0}.bfX{display:flex;gap:8px;flex:1 1 160px;justify-content:flex-end}
 @media(max-width:760px){body.boek #toast{bottom:230px}header{flex-wrap:wrap}.hs{display:none}#hsSel{display:block}.lezen{height:auto}.tekst{overflow:visible;padding:0}#zin{font-size:21px}#bfoot .tx{flex:1 1 100%;display:flex;gap:10px;justify-content:space-between}#bfoot .ctl{flex:1 1 100%;justify-content:center}.bfX{justify-content:center}.tabs button{padding:0 12px}}
 </style>
-<link rel="stylesheet" href="retro.css">
+<link rel="stylesheet" href="retro.css?v=3">
 </head>
 <body>
 <header><button id="back" hidden>Terug</button><div class="tabs" id="tabs" hidden><button id="tLijst">Muziek</button><button id="tBoek">Boeken</button></div><h1 id="title">SpotifyRetro</h1><button id="inst" class="sq" aria-label="Instellingen" hidden><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button></header>
@@ -103,8 +103,8 @@ button.row{width:100%;text-align:left;background:none;border:0;border-bottom:1px
   <div class="seek"><span id="tPos">0:00</span><input type="range" id="seek" min="0" max="1" value="0" aria-label="Positie"><span id="tDur">0:00</span></div>
 </footer>
 <div id="toast" role="status" hidden></div>
-<script src="../boeken.js"></script>
-<script src="retro.js"></script>
+<script src="../boeken.js?v=3"></script>
+<script src="retro.js?v=3"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id), API="https://api.spotify.com/v1", MAX=9;
@@ -447,7 +447,7 @@ function instView(){
     h("div",{class:"row"},h("div",{class:"tx"},h("div",{class:"nm"},"Boeken"),h("div",{class:"sub",id:"aantalBoeken"})),boekKnop()),
     rij("Stem voor boeken",stem().naam,"Kiezen","stem"),
     rij("Je toestellen",sync()?"Gekoppeld: tegels en boeken zijn overal hetzelfde.":"Houd je tegels en boeken gelijk op je laptop, tablet en gsm.",sync()?"Bekijken":"Instellen","sync"),
-    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"SpotifyRetro, proefversie 2")));
+    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"SpotifyRetro, proefversie 3")));
   telBoeken();
 }
 
