@@ -307,9 +307,9 @@ let view="home",shown=null,gen=0;
 const lists=()=>store.get("lists",[]);
 const cache=new Map();
 function screen(name,title,back){
-  view=name;gen++;$("title").textContent=title;$("back").hidden=!back;
+  view=name;gen++;redraw=null;$("title").textContent=title;$("back").hidden=!back;
   const on=!!store.get("tok");$("edit").hidden=!on||name!=="home";$("dev").hidden=!on||name==="dev";
-  $("dev").textContent=device()?"Speelt op: "+device().name:"Speelt op: deze tablet";
+  $("dev").textContent=device()?"Speelt op: "+device().name:"Speelt op: dit toestel";
   $("main").scrollTop=0;return gen;
 }
 $("back").onclick=()=>history.state?history.back():home();
@@ -319,7 +319,7 @@ function go(v,arg){history.pushState({v,arg},"");route(history.state)}
 function route(s){
   if(!store.get("tok"))return showSetup();
   if(!s)return home();
-  if(s.v==="edit")return editView();if(s.v==="dev")return devView();
+  if(s.v==="edit")return editView();if(s.v==="dev")return devView();if(s.v==="sync")return syncView();
   const l=lists().find(x=>x.uri===s.arg);l?showView(l):home();
 }
 addEventListener("popstate",e=>route(e.state));
@@ -429,7 +429,7 @@ function addList(l){
   const ls=lists();
   if(ls.some(x=>x.uri===l.uri)){toast("Deze lijst staat er al op.");return false}
   if(ls.length>=MAX){toast("Er passen maximaal "+MAX+" lijsten op het scherm.");return false}
-  store.set("lists",[...ls,l]);return true;
+  saveLists([...ls,l]);return true;
 }
 function editView(){
   const g=screen("edit","Lijsten kiezen",true);
@@ -437,15 +437,15 @@ function editView(){
   const link=h("input",{placeholder:"Plak een Spotify-link",ariaLabel:"Spotify-link",autocomplete:"off"});
   const refresh=()=>{drawMine();drawLib()};
   function drawMine(){
-    const ls=lists(),mv=(i,d)=>{const a=lists();[a[i],a[i+d]]=[a[i+d],a[i]];store.set("lists",a);drawMine()};
+    const ls=lists(),mv=(i,d)=>{const a=lists();[a[i],a[i+d]]=[a[i+d],a[i]];saveLists(a);drawMine()};
     mine.replaceChildren(h("h2",{},"Op je scherm ("+ls.length+" van "+MAX+")"),...ls.map((l,i)=>{
       const nm=h("input",{value:l.name,ariaLabel:"Naam",style:"width:100%;min-height:46px;background:transparent;border:1px solid var(--line);border-radius:10px;padding:0 10px",
-        onchange:()=>{const a=lists();a[i].name=nm.value.trim()||a[i].name;store.set("lists",a);nm.value=a[i].name}});
+        onchange:()=>{const a=lists();a[i].name=nm.value.trim()||a[i].name;saveLists(a);nm.value=a[i].name}});
       return h("div",{class:"row"},cover(l.img),h("div",{class:"tx"},nm),
         h("button",{class:"sq",ariaLabel:"Omhoog",disabled:!i,onclick:()=>mv(i,-1)},"↑"),
         h("button",{class:"sq",ariaLabel:"Omlaag",disabled:i===ls.length-1,onclick:()=>mv(i,1)},"↓"),
-        h("button",{onclick:()=>{store.set("lists",lists().filter(x=>x.uri!==l.uri));refresh()}},"Verwijderen"));
-    }),!ls.length&&h("p",{class:"sub"},"Nog niets gekozen."));
+        h("button",{onclick:()=>{saveLists(lists().filter(x=>x.uri!==l.uri));refresh()}},"Verwijderen"));
+    }),...(ls.length?[]:[h("p",{class:"sub"},"Nog niets gekozen.")]));
   }
   function drawLib(){
     const have=new Set(lists().map(x=>x.uri));
@@ -459,8 +459,9 @@ function editView(){
     btn.disabled=true;
     try{const l=await lookup(p);l.name=l.name||"Naamloze lijst";if(addList(l)){link.value="";refresh()}}catch(x){fail(x)}finally{btn.disabled=false}
   }},link),btn=h("button",{class:"main"},"Toevoegen");form.append(btn);
-  $("main").replaceChildren(mine,h("h2",{},"Lijst van Spotify toevoegen"),h("p",{class:"sub"},"Kies in Spotify bij de lijst: Delen, Link kopiëren."),form,lib,
-    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"Versie 3"));
+  redraw=refresh;
+  $("main").replaceChildren(h("div",{class:"row"},h("div",{class:"tx"},h("div",{class:"nm"},"Je toestellen"),h("div",{class:"sub"},sync()?"Gekoppeld: je tegels zijn op elk toestel hetzelfde.":"Houd je tegels gelijk op je laptop, tablet en gsm.")),h("button",{onclick:()=>go("sync")},sync()?"Bekijken":"Instellen")),mine,h("h2",{},"Lijst van Spotify toevoegen"),h("p",{class:"sub"},"Kies in Spotify bij de lijst: Delen, Link kopiëren."),form,lib,
+    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"Versie 4"));
   drawMine();
   const pages=async p=>{let out=[],n=p;for(let i=0;n&&i<6;i++){const j=await api(n);out=out.concat(j.items||[]);n=j.next}return out.filter(Boolean)};
   Promise.all([pages("/me/shows?limit=50"),pages("/me/playlists?limit=50")]).then(([s,p])=>{
@@ -481,7 +482,7 @@ async function devView(){
     if(history.state)history.back();else home();
   };
   const row=(name,sub,d,on)=>h("div",{class:"row"+(on?" on":"")},h("div",{class:"tx"},h("div",{class:"nm"},name),h("div",{class:"sub"},sub)),h("button",{class:on?"":"main",onclick:()=>pick(d)},on?"Gekozen":"Kiezen"));
-  $("main").replaceChildren(row("Deze tablet","Speelt in dit scherm, zonder de Spotify-app",null,!cur),box);
+  $("main").replaceChildren(row("Dit toestel","Speelt in dit scherm, zonder de Spotify-app",null,!cur),box);
   box.append(h("p",{class:"center"},"Andere toestellen zoeken…"));
   try{
     const ds=((await api("/me/player/devices")).devices||[]).filter(d=>d.id&&d.id!==localId&&!d.is_restricted);if(g!==gen)return;
@@ -490,8 +491,129 @@ async function devView(){
   }catch(e){if(g===gen)box.replaceChildren(h("p",{class:"center"},e.message))}
 }
 
+/* ---------- Synchroniseren via je eigen Google Drive (zie sync/INSTALLATIE.md) ---------- */
+const SCRIPT=/^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
+const zelfde=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const schoon=ls=>ls.map(l=>({type:l.type,uri:l.uri,name:l.name,img:l.img||"",total:l.total||0}));
+let redraw=null,syncT,syncBusy=null,syncErr="",syncKies=null,toestellen=[];
+function sync(){return store.get("sync",null)}
+function saveLists(a){store.set("lists",a);if(sync()){store.set("vuil",true);clearTimeout(syncT);syncT=setTimeout(()=>syncNow().catch(()=>{}),1500)}}
+function ikBen(){
+  let t=store.get("ik");
+  if(!t){const u=navigator.userAgent;t={id:rnd().slice(0,20),naam:/iPad/.test(u)||/Android/.test(u)&&!/Mobile/.test(u)?"Tablet":/Mobile/.test(u)?"Gsm":"Laptop"};store.set("ik",t)}
+  return t;
+}
+async function syncCall(s,b){
+  let j;
+  // Zonder eigen headers, want Google Apps Script beantwoordt geen CORS-voorcontrole
+  try{j=await(await fetch(s.url,{method:"POST",keepalive:true,body:JSON.stringify({...b,sleutel:s.key,toestel:ikBen()})})).json()}
+  catch{throw new Error(navigator.onLine?"Je Google-script is niet bereikbaar. Controleer de link en of de toegang op Iedereen staat.":"Geen internet. Je tegels worden later gesynchroniseerd.")}
+  if(j.fout)throw new Error({sleutel:"De sleutel klopt niet. Koppel dit toestel opnieuw.",bezet:"Een ander toestel is bezig. Probeer het zo opnieuw.",drive:"Je Google Drive gaf een fout. Probeer het later opnieuw."}[j.fout]||"Je Google-script begrijpt dit niet. Gebruik de nieuwste versie van het script.");
+  toestellen=j.toestellen||[];return j;
+}
+// Wijzigingen van dit toestel toepassen op de versie van een ander toestel
+function samen(basis,mijn,hun){
+  const inB=new Map(basis.map(l=>[l.uri,l])),inM=new Map(mijn.map(l=>[l.uri,l])),inH=new Set(hun.map(l=>l.uri));
+  const uit=hun.filter(l=>!inB.has(l.uri)||inM.has(l.uri)).map(l=>{const m=inM.get(l.uri),b=inB.get(l.uri);return m&&b&&m.name!==b.name?{...l,name:m.name}:l});
+  return[...uit,...mijn.filter(l=>!inB.has(l.uri)&&!inH.has(l.uri))].slice(0,MAX);
+}
+function neemOver(j,mijn){
+  const s=sync();if(!s)return;
+  const anders=!zelfde(schoon(lists()),j.tegels);
+  // Tijdens het versturen kan er nog iets gewijzigd zijn: dat blijft staan voor de volgende ronde
+  const intussen=mijn&&!zelfde(schoon(lists()),mijn);
+  store.set("sync",{...s,v:j.versie,basis:j.tegels,tijd:Date.now()});
+  if(intussen){store.set("lists",samen(mijn,schoon(lists()),j.tegels));if(redraw)redraw();clearTimeout(syncT);syncT=setTimeout(()=>syncNow().catch(()=>{}),500);return}
+  store.del("vuil");
+  if(anders){store.set("lists",j.tegels);if(view==="home"&&store.get("tok"))home();else if(redraw)redraw()}
+}
+async function syncRonde(){
+  const s=sync();if(!s)return;
+  let j=await syncCall(s,{actie:"lees"});
+  for(let i=0;i<4;i++){
+    const mijn=schoon(lists());let stuur;
+    if(s.v==null){
+      if(j.versie&&mijn.length&&!zelfde(mijn,j.tegels)){syncKies=j;return}
+      if(j.versie||!mijn.length)return neemOver(j);
+      stuur=mijn;
+    }else if(!store.get("vuil"))return j.versie!==s.v||!zelfde(mijn,j.tegels)?neemOver(j):store.set("sync",{...sync(),tijd:Date.now()});
+    else stuur=j.versie===s.v?mijn:samen(s.basis||[],mijn,j.tegels);
+    if(zelfde(stuur,j.tegels))return neemOver(j,mijn);
+    j=await syncCall(s,{actie:"schrijf",basis:j.versie,tegels:stuur});
+    if(!j.conflict)return neemOver(j,mijn);
+  }
+  throw new Error("Je tegels wijzigen net op een ander toestel. Probeer het zo opnieuw.");
+}
+function syncNow(){
+  if(!sync())return Promise.resolve();
+  clearTimeout(syncT);
+  return syncBusy=syncBusy||syncRonde().then(()=>{syncErr=""},e=>{syncErr=e.message;throw e}).finally(()=>{
+    syncBusy=null;if(view==="sync")syncView();
+    else if(syncKies&&view==="home")toast("Dit toestel heeft andere tegels dan je andere toestellen.","Kiezen",()=>go("sync"));
+  });
+}
+function kies(hier){
+  const j=syncKies,s=sync();syncKies=null;if(!j||!s)return;
+  store.set("sync",{...s,v:j.versie,basis:j.tegels});
+  if(hier){
+    // Vervangen in plaats van samenvoegen: alles van de andere toestellen geldt als verwijderd
+    store.set("vuil",true);
+  }else{store.set("lists",j.tegels);store.del("vuil")}
+  syncNow().catch(fail);
+}
+function koppel(url,key){store.set("sync",{url,key});store.del("vuil");syncKies=null;syncErr="";return syncNow()}
+const koppelLink=()=>{const s=sync();return REDIRECT+"#koppel="+encodeURIComponent(btoa(JSON.stringify([s.url,s.key,store.get("cid","")])))};
+function leesKoppeling(){
+  const m=/^#koppel=(.+)$/.exec(location.hash);if(!m)return;
+  history.replaceState(null,"",location.pathname+location.search);
+  try{
+    const[url,key,cid]=JSON.parse(atob(decodeURIComponent(m[1])));
+    if(!SCRIPT.test(url)||!/^[0-9a-f]{64}$/.test(key))throw 0;
+    const s=sync();if(s&&s.url===url&&s.key===key)return;
+    if(!confirm("Dit toestel koppelen, zodat je tegels overal hetzelfde zijn?"))return;
+    if(/^[0-9a-f]{32}$/i.test(cid)&&!store.get("cid"))store.set("cid",cid);
+    store.set("sync",{url,key});store.del("vuil");
+  }catch{toast("Deze koppellink klopt niet. Maak een nieuwe op je andere toestel.")}
+}
+function qr(box,tekst){
+  const teken=()=>{const q=qrcode(0,"M");q.addData(tekst);q.make();box.replaceChildren(h("img",{src:q.createDataURL(6,24),alt:"QR-code om een toestel te koppelen",style:"width:min(300px,80vw);image-rendering:pixelated;border-radius:10px;display:block"}))};
+  if(window.qrcode)return teken();
+  document.head.append(h("script",{src:"qrcode.js",onload:teken,onerror:()=>box.replaceChildren(h("p",{class:"sub"},"De QR-code laadt niet. Gebruik de koppellink."))}));
+}
+function syncView(){
+  screen("sync","Je toestellen",true);
+  const s=sync(),wanneer=t=>new Date(t).toLocaleString("nl-BE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  if(!s){
+    const u=h("input",{id:"sUrl",autocomplete:"off",spellcheck:false,placeholder:"https://script.google.com/macros/s/…/exec"}),k=h("input",{id:"sKey",type:"password",autocomplete:"off",placeholder:"64 tekens"});
+    return $("main").replaceChildren(h("form",{class:"form",onsubmit:e=>{
+        e.preventDefault();const url=u.value.trim(),key=k.value.trim();
+        if(!SCRIPT.test(url))return toast("De link begint met https://script.google.com en eindigt op /exec.");
+        if(!/^[0-9a-f]{64}$/.test(key))return toast("De sleutel telt 64 tekens (cijfers en a tot f).");
+        koppel(url,key).then(()=>{if(!syncKies)toast("Gekoppeld.")}).catch(x=>{store.del("sync");syncErr="";syncView();$("sUrl").value=url;$("sKey").value=key;fail(x)});
+      }},
+      h("p",{},"Je tegels worden bewaard in je eigen Google Drive, zodat ze op elk toestel hetzelfde zijn."),
+      h("p",{},h("b",{},"Is een ander toestel al gekoppeld?")," Open daar dit scherm en scan de QR-code met dit toestel."),
+      h("p",{},h("b",{},"Is dit je eerste toestel?")," Volg eerst de ",h("a",{href:"https://github.com/svenmeirte-svg/spotifylight/blob/main/sync/INSTALLATIE.md",target:"_blank",rel:"noopener"},"installatiestappen"),". Doe dat best op je laptop."),
+      h("label",{htmlFor:"sUrl"},"Link van je Google-script"),u,h("label",{htmlFor:"sKey"},"Sleutel"),k,
+      h("p",{},h("button",{class:"main"},"Koppelen"))));
+  }
+  const keuze=syncKies&&h("div",{},h("h2",{},"Welke tegels wil je houden?"),h("p",{},"Dit toestel heeft andere tegels dan je andere toestellen."),
+    h("div",{style:"display:flex;gap:10px;flex-wrap:wrap"},h("button",{class:"main",onclick:()=>kies(false)},"Die van mijn andere toestellen ("+syncKies.tegels.length+")"),h("button",{onclick:()=>kies(true)},"Die van dit toestel ("+lists().length+")")));
+  const ik=ikBen().id,box=h("div",{},h("p",{class:"sub"},"QR-code laden…"));
+  $("main").replaceChildren(...[keuze,
+    h("p",{style:syncErr?"color:var(--bad)":""},syncErr||(syncBusy?"Bezig met synchroniseren…":syncKies?"Wacht op je keuze.":s.tijd?"Laatst gesynchroniseerd: "+wanneer(s.tijd)+".":"Nog niet gesynchroniseerd.")),
+    h("p",{},h("button",{onclick:()=>{syncNow().catch(()=>{});syncView()},disabled:!!syncBusy},"Nu synchroniseren")),
+    ...(toestellen.length?[h("h2",{},"Gekoppelde toestellen"),...toestellen.map(t=>h("div",{class:"row"},h("div",{class:"tx"},h("div",{class:"nm"},t.naam+(t.id===ik?" (dit toestel)":"")),h("div",{class:"sub"},wanneer(t.tijd)))))]:[]),
+    h("h2",{},"Toestel koppelen"),h("p",{},"Scan deze code met de camera van je andere toestel en open de link in Chrome."),box,
+    h("p",{},h("button",{onclick:async()=>{try{await navigator.clipboard.writeText(koppelLink());toast("Koppellink gekopieerd. Deel die met niemand.")}catch{toast("Kopiëren lukt niet. Gebruik de QR-code.")}}},"Koppellink kopiëren")),
+    h("p",{class:"sub"},"Deel de code of link met niemand: wie die heeft, kan je tegels wijzigen."),
+    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(confirm("Dit toestel ontkoppelen? Je tegels blijven hier staan.")){store.del("sync");store.del("vuil");syncKies=null;syncErr="";syncView()}}},"Dit toestel ontkoppelen"))].filter(Boolean));
+  qr(box,koppelLink());
+}
+
 /* ---------- Start ---------- */
 (async()=>{
+  leesKoppeling();
   const q=new URLSearchParams(location.search);
   if(q.has("code")||q.has("error")){
     const p=store.get("pkce");store.del("pkce");history.replaceState(null,"",REDIRECT);
@@ -500,10 +622,11 @@ async function devView(){
     else try{await tokenReq({grant_type:"authorization_code",code:q.get("code"),redirect_uri:REDIRECT,code_verifier:p.verifier})}catch(e){return showSetup(e.message)}
   }
   if(!store.get("tok"))return showSetup();
-  route(history.state);
+  route(history.state);syncNow().catch(()=>{});
   if(isLocal())initSdk().catch(()=>{});else poll();
   setInterval(tick,1000);setInterval(saveProgress,10000);setInterval(poll,5000);
-  addEventListener("visibilitychange",()=>{if(document.hidden)saveProgress();else poll()});
+  addEventListener("visibilitychange",()=>{if(document.hidden){saveProgress();if(store.get("vuil"))syncNow().catch(()=>{})}else{poll();if(view!=="sync")syncNow().catch(()=>{})}});
+  addEventListener("online",()=>syncNow().catch(()=>{}));
   addEventListener("pagehide",saveProgress);
 })();
 </script>
