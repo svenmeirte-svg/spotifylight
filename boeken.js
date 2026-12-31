@@ -4,6 +4,7 @@
 const STEMMEN=[{id:"nl-BE-Wavenet-C",naam:"Vrouw (België)"},{id:"nl-BE-Wavenet-D",naam:"Man (België)"}];
 const LIMIET=3500000;            // tekens per maand; Google rekent pas aan boven 4 miljoen
 const TEKENS_PER_MIN=850;        // schatting voor de resterende tijd
+const VOORUIT=6;                 // zoveel stukken van ongeveer 3 minuten vooraf laden
 const SNELHEDEN=[.8,.9,1,1.1,1.25,1.5];
 
 /* ---------- Opslag op het toestel (IndexedDB) ---------- */
@@ -12,7 +13,7 @@ const db=()=>dbP=dbP||new Promise((ok,nok)=>{const r=indexedDB.open("boeken",1);
 async function idb(naam,wijze,f){const t=(await db()).transaction(naam,wijze),r=f(t.objectStore(naam));return new Promise((ok,nok)=>{t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>nok(t.error&&t.error.name==="QuotaExceededError"?new Error("Er is te weinig opslagruimte op dit toestel."):t.error||new Error("Bewaren mislukt."))})}
 const boekLees=id=>idb("boek","readonly",s=>s.get(id)),boekBewaar=b=>idb("boek","readwrite",s=>s.put(b)),boekenHier=()=>idb("boek","readonly",s=>s.getAll());
 const audioLees=k=>idb("audio","readonly",s=>s.get(k)),audioBewaar=(k,v)=>idb("audio","readwrite",s=>s.put(v,k));
-const audioWeg=(id,houd)=>idb("audio","readwrite",s=>{const r=s.getAllKeys();r.onsuccess=()=>r.result.forEach(k=>{if(k.startsWith(id+"|")&&!(houd&&houd(+k.split("|")[1])))s.delete(k)});return null});
+const audioWeg=(id,houd)=>idb("audio","readwrite",s=>{const r=s.getAllKeys();r.onsuccess=()=>r.result.forEach(k=>{const m=/\|d(\d+)\|/.exec(k);if(k.startsWith(id+"|")&&!(houd&&m&&houd(+m[1])))s.delete(k)});return null});
 
 /* ---------- Epub lezen ---------- */
 async function unzip(buf){
@@ -102,17 +103,21 @@ const eigenVerbruik=()=>{const v=store.get("verbruik",{});return v.m===maand()?v
 const verbruik=()=>{const a=store.get("verbruikAnder",{});return eigenVerbruik()+(a.m===maand()?a.n:0)};
 const stem=()=>STEMMEN.find(s=>s.id===store.get("stem"))||STEMMEN[0];
 const xmlVeilig=t=>t.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"");
-// Knipt een hoofdstuk in stukken onder de limiet van 5000 bytes per aanvraag
+// Knipt een hoofdstuk in stukken van ongeveer 3 minuten: onder de limiet van 5000 bytes per aanvraag en liefst op het einde van een alinea
 function stukken(z){
   const enc=new TextEncoder(),uit=[];let nu=null;
   z.forEach((x,i)=>{
     const s='<mark name="'+i+'"/>'+xmlVeilig(x.t)+(x.e?'<break time="450ms"/>':" "),n=enc.encode(s).length;
-    if(!nu||nu.n+n>4800)uit.push(nu={n:0,s:"",van:i});
-    nu.n+=n;nu.s+=s;
+    if(!nu||nu.n+n>4800||nu.n>3800&&z[i-1].e)uit.push(nu={n:0,s:"",van:i});
+    nu.n+=n;nu.s+=s;nu.tot=i;
   });
-  if(nu)nu.s+='<break time="2s"/>';          // stilte, zodat het volgende hoofdstuk naadloos kan starten
+  uit.forEach(x=>x.s+='<break time="2s"/>');          // stilte, zodat het volgende stuk naadloos kan starten
   return uit;
 }
+// Alle stukken van het boek op een rij. Elk stuk is één geluidsbestand.
+const delenCache=new WeakMap();
+function delen(b){if(!delenCache.has(b))delenCache.set(b,b.hs.flatMap((x,hi)=>stukken(x.z).map(s=>({...s,hi}))));return delenCache.get(b)}
+const deelVan=(b,hi,zi)=>delen(b).findLastIndex(x=>x.hi===hi&&x.van<=zi);
 async function spreek(ssml,stemId){
   const sleutel=store.get("gkey");if(!sleutel)throw Object.assign(new Error("Stel eerst je Google-sleutel in."),{stem:1});
   const n=ssml.replace(/<mark[^>]*>/g,"").length;
@@ -150,19 +155,15 @@ function mp3(u){
   return{delen:uit,duur};
 }
 const bezig=new Map();
-const sleutelVan=(b,hi)=>b.id+"|"+hi+"|"+stem().id;
-function maakAudio(b,hi){
-  const k=sleutelVan(b,hi),st=stem().id;
+function maakAudio(b,d){
+  const st=stem().id,k=b.id+"|d"+d+"|"+st;
   if(!bezig.has(k))bezig.set(k,(async()=>{
     const al=await audioLees(k);if(al)return al;
-    const z=b.hs[hi].z,t=new Array(z.length).fill(-1),delen=[];let duur=0;
-    for(const s of stukken(z)){
-      const r=await spreek("<speak>"+s.s+"</speak>",st),m=mp3(r.mp3);if(!m.duur)throw new Error("Google stuurde geen bruikbaar geluid terug.");
-      t[s.van]=duur;r.punten.forEach(p=>{const i=+p.markName;if(i>s.van&&i<t.length)t[i]=duur+p.timeSeconds});
-      delen.push(...m.delen);duur+=m.duur;
-    }
-    for(let i=1;i<t.length;i++)if(t[i]<t[i-1])t[i]=t[i-1];
-    const a={blob:new Blob(delen,{type:"audio/mpeg"}),t,duur};await audioBewaar(k,a);return a;
+    const{s,van,tot}=delen(b)[d],t=new Array(tot-van+1).fill(-1);
+    const r=await spreek("<speak>"+s+"</speak>",st),m=mp3(r.mp3);if(!m.duur)throw new Error("Google stuurde geen bruikbaar geluid terug.");
+    r.punten.forEach(p=>{const i=+p.markName-van;if(i>0&&i<t.length)t[i]=p.timeSeconds});
+    t[0]=0;for(let i=1;i<t.length;i++)if(t[i]<t[i-1])t[i]=t[i-1];
+    const a={blob:new Blob(m.delen,{type:"audio/mpeg"}),t,duur:m.duur};await audioBewaar(k,a);return a;
   })().finally(()=>bezig.delete(k)));
   return bezig.get(k);
 }
@@ -178,20 +179,21 @@ function zetPlaats(b,hi,zi,klaar){
   store.set("plaats",a);const v=store.get("plaatsVuil",{});v[b.id]=1;store.set("plaatsVuil",v);
   if(Date.now()-bSyncT>60000){bSyncT=Date.now();boekSync().catch(()=>{})}
 }
-function zinOp(i){const f=bInfo[i];if(!f)return 0;const c=BA[i].currentTime+.05;let l=0,r=f.t.length-1;while(l<r){const m=l+r+1>>1;if(f.t[m]<=c)l=m;else r=m-1}return l}
+function zinOp(i){const f=bInfo[i];if(!f)return 0;const c=BA[i].currentTime+.05;let l=0,r=f.t.length-1;while(l<r){const m=l+r+1>>1;if(f.t[m]<=c)l=m;else r=m-1}return f.van+l}
 const snel=()=>store.get("snel",1);
-function zetBron(i,a,hi,zi){
+function zetBron(i,a,d,zi){
+  const{hi,van}=delen(bk)[d];
   if(bInfo[i])URL.revokeObjectURL(bInfo[i].url);
-  bInfo[i]={...a,hi,url:URL.createObjectURL(a.blob)};delete bInfo[i].blob;
-  BA[i].src=bInfo[i].url;BA[i].defaultPlaybackRate=BA[i].playbackRate=snel();BA[i].currentTime=a.t[zi]||0;
+  bInfo[i]={...a,d,hi,van,url:URL.createObjectURL(a.blob)};delete bInfo[i].blob;
+  BA[i].src=bInfo[i].url;BA[i].defaultPlaybackRate=BA[i].playbackRate=snel();BA[i].currentTime=a.t[zi-van]||0;
 }
 async function bSpeel(hi,zi){
   const b=bk,beurt=++bBeurt;if(!b)return;
   if(now&&!now.paused)$("bPlay").click();                 // Spotify pauzeren
   BA.forEach(a=>a.pause());bWissel=false;bLaadt=true;bSpeelt=true;bVoorbereid=-1;zetPlaats(b,hi,zi);bToon();
   try{
-    const a=await maakAudio(b,hi);if(beurt!==bBeurt||b!==bk)return;
-    zetBron(bNu,a,hi,zi);await BA[bNu].play();if(beurt!==bBeurt)return;
+    const d=deelVan(b,hi,zi),a=await maakAudio(b,d);if(beurt!==bBeurt||b!==bk)return;
+    zetBron(bNu,a,d,zi);await BA[bNu].play();if(beurt!==bBeurt)return;
     bLaadt=false;mediaKaart();bVooruit();
   }catch(e){if(beurt===bBeurt){bLaadt=false;bSpeelt=false;if(e.name==="NotAllowedError")toast("Tik nog eens op afspelen.");else if(e.name!=="AbortError"){fail(e);if(e.stem)go("stem")}}}
   bToon();
@@ -207,41 +209,41 @@ function bSprong(d){const p=plaats(bk.id);let hi=p.h,z=p.z+d;if(z<0){if(!hi)z=0;
 function bHoofdstuk(d){const p=plaats(bk.id);bNaar(d<0&&p.z>2?p.h:Math.max(0,Math.min(bk.hs.length-1,p.h+d)),0)}
 function bNaar(hi,zi){
   const f=bInfo[bNu];
-  if(bSpeelt&&!bLaadt&&f&&f.hi===hi){BA[bNu].currentTime=f.t[zi];zetPlaats(bk,hi,zi);return bToon()}
+  if(bSpeelt&&!bLaadt&&f&&f.d===deelVan(bk,hi,zi)){BA[bNu].currentTime=f.t[zi-f.van];zetPlaats(bk,hi,zi);return bToon()}
   if(bSpeelt)return bSpeel(hi,zi);
   zetPlaats(bk,hi,zi);bToon();
 }
-// Het volgende hoofdstuk alvast maken en oude geluidsbestanden opruimen
+// De volgende stukken (ongeveer 20 minuten) alvast maken en oude geluidsbestanden opruimen
 async function bVooruit(){
-  const b=bk,hi=plaats(b.id).h;if(bVoorbereid===hi)return;bVoorbereid=hi;
-  try{for(let i=1;i<=2&&hi+i<b.hs.length&&b===bk;i++)await maakAudio(b,hi+i);await audioWeg(b.id,x=>x>=hi-1&&x<=hi+3)}
-  catch(e){bVoorbereid=-1;if(b===bk&&bSpeelt)toast("Volgend hoofdstuk nog niet klaar: "+e.message)}
+  const b=bk,f=bInfo[bNu];if(!b||!f||bVoorbereid===f.d)return;const d=bVoorbereid=f.d;let i=1;
+  try{for(;i<=VOORUIT&&d+i<delen(b).length;i++){await maakAudio(b,d+i);if(b!==bk||bVoorbereid!==d)return}await audioWeg(b.id,x=>x>=d-12&&x<=d+VOORUIT+2)}
+  catch(e){if(bVoorbereid===d){bVoorbereid=-1;if(i===1&&b===bk&&bSpeelt)toast("Het volgende stuk is nog niet klaar: "+e.message)}}
 }
 // Alleen tijdens het spelen, anders zou een oude plaats een nieuwere van een ander toestel overschrijven
 function bBewaar(){if(bSpeelt&&bk&&bInfo[bNu]&&!bLaadt)zetPlaats(bk,bInfo[bNu].hi,zinOp(bNu))}
 BA.forEach((a,i)=>{
   a.addEventListener("timeupdate",()=>{
     if(!bk||i!==bNu||!bSpeelt||bLaadt||!bInfo[i])return;
-    const hi=bInfo[i].hi,zi=zinOp(i),p=plaats(bk.id);
+    const{hi,d}=bInfo[i],zi=zinOp(i),p=plaats(bk.id);
     if(p.h!==hi||p.z!==zi){zetPlaats(bk,hi,zi);bToon()}
     if(slaap&&slaap.op&&Date.now()>=slaap.op){slaap=null;return bPauze()}
     const rest=bInfo[i].duur-a.currentTime;
-    if(bVoorbereid!==hi&&rest>20&&Math.floor(a.currentTime)%30===0)bVooruit();
-    if(rest<1.4&&!bWissel)bVolgende(i,hi);
+    if(bVoorbereid!==d&&rest>20&&Math.floor(a.currentTime)%30===0)bVooruit();
+    if(rest<1.4&&!bWissel)bVolgende(i,d);
   });
   // Veiligheidsnet als de overgang niet op tijd lukte
-  a.addEventListener("ended",()=>{if(bk&&i===bNu&&bSpeelt&&!bWissel&&!bLaadt)bVolgende(i,bInfo[i].hi)});
+  a.addEventListener("ended",()=>{if(bk&&i===bNu&&bSpeelt&&!bWissel&&!bLaadt)bVolgende(i,bInfo[i].d)});
   a.addEventListener("pause",()=>{if(bk&&i===bNu&&bSpeelt&&!bLaadt&&!bWissel&&!a.ended){bBewaar();bSpeelt=false;bToon()}});
 });
-async function bVolgende(i,hi){
-  const b=bk,beurt=bBeurt;bWissel=true;
-  if(hi+1>=b.hs.length){bWissel=false;bSpeelt=false;zetPlaats(b,hi,b.hs[hi].z.length-1,true);boekSync().catch(()=>{});return bToon()}
-  if(slaap&&slaap.eind){slaap=null;BA[i].pause();bWissel=false;bSpeelt=false;zetPlaats(b,hi+1,0);boekSync().catch(()=>{});return bToon()}
+async function bVolgende(i,d){
+  const b=bk,beurt=bBeurt,hi=bInfo[i].hi,v=delen(b)[d+1];bWissel=true;
+  if(!v){bWissel=false;bSpeelt=false;zetPlaats(b,hi,b.hs[hi].z.length-1,true);boekSync().catch(()=>{});return bToon()}
+  if(slaap&&slaap.eind&&v.hi!==hi){slaap=null;BA[i].pause();bWissel=false;bSpeelt=false;zetPlaats(b,v.hi,v.van);boekSync().catch(()=>{});return bToon()}
   try{
-    const a=await maakAudio(b,hi+1);if(beurt!==bBeurt)return;
-    zetBron(1-i,a,hi+1,0);await BA[1-i].play();if(beurt!==bBeurt)return;
-    bNu=1-i;zetPlaats(b,hi+1,0);mediaKaart();bVooruit();
-  }catch(e){if(beurt===bBeurt){bSpeelt=false;zetPlaats(b,hi+1,0);fail(e)}}
+    const a=await maakAudio(b,d+1);if(beurt!==bBeurt)return;
+    zetBron(1-i,a,d+1,v.van);await BA[1-i].play();if(beurt!==bBeurt)return;
+    bNu=1-i;zetPlaats(b,v.hi,v.van);mediaKaart();bVooruit();
+  }catch(e){if(beurt===bBeurt){bSpeelt=false;zetPlaats(b,v.hi,v.van);fail(e)}}
   if(beurt===bBeurt){bWissel=false;bToon()}
 }
 function mediaKaart(){
@@ -387,7 +389,7 @@ function stemView(){
   const inp=h("input",{id:"gkey",type:"password",value:store.get("gkey",""),autocomplete:"off",placeholder:"Begint met AIza"});
   const luister=async s=>{try{if(bSpeelt)bPauze();const r=await spreek("<speak>Goedemorgen. Zo klinkt deze stem als ze je boek voorleest.</speak>",s.id);if(proef)proef.pause();proef=new Audio(URL.createObjectURL(new Blob([r.mp3],{type:"audio/mpeg"})));proef.playbackRate=snel();await proef.play()}catch(e){fail(e)}};
   $("main").replaceChildren(h("div",{class:"form"},
-    h("p",{},"De stemmen komen van Google Cloud. De tekst van je boek gaat daarvoor naar Google. Het geluid wordt per hoofdstuk op dit toestel bewaard, zodat het blijft spelen als je scherm uit is."),
+    h("p",{},"De stemmen komen van Google Cloud. De tekst van je boek gaat daarvoor naar Google. Het geluid wordt in stukken van ongeveer 3 minuten geladen, telkens een twintigtal minuten vooruit, zodat het blijft spelen als je scherm uit is."),
     ...STEMMEN.map(s=>h("div",{class:"row"+(stem().id===s.id?" on":"")},h("div",{class:"tx"},h("div",{class:"nm"},s.naam),h("div",{class:"sub"},s.id)),h("button",{onclick:()=>luister(s)},"Beluister"),h("button",{class:stem().id===s.id?"":"main",onclick:()=>{if(bSpeelt)bPauze();store.set("stem",s.id);stemView()}},stem().id===s.id?"Gekozen":"Kiezen"))),
     h("h2",{},"Je Google-sleutel"),
     h("form",{onsubmit:e=>{e.preventDefault();const v=inp.value.trim();if(!/^[\w-]{30,}$/.test(v))return toast("Deze sleutel klopt niet. Kopieer hem opnieuw uit Google Cloud.");store.set("gkey",v);store.set("gkeyNieuw",true);boekSync().catch(()=>{});toast("Bewaard. Tik op Beluister om te testen.")}},
