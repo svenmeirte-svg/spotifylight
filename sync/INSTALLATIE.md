@@ -27,7 +27,7 @@ In je Drive staat nu een map `Mijn lijsten` met het bestand `tegels.json`. Boeke
 ## 4. Toestellen koppelen
 
 1. Open de app op het toestel met de tegels die je wilt houden.
-2. Ga naar **Lijsten kiezen > Je toestellen > Instellen**, plak de link en de sleutel en klik op **Koppelen**.
+2. Ga naar **tandwiel > Je toestellen > Instellen**, plak de link en de sleutel en klik op **Koppelen**.
 3. Daarna verschijnt een QR-code. Scan die met je tablet en je gsm en open de link in Chrome.
 4. Heeft een toestel al andere tegels, dan kies je welke je houdt.
 

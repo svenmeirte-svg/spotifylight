@@ -9,7 +9,7 @@ Een eenvoudige webpagina die tot 9 zelfgekozen Spotify-afspeellijsten, albums en
 - Eén tik op een afspeellijst start de muziek.
 - Bij een podcast zie je de afleveringen die je nog niet beluisterd hebt. Halve afleveringen gaan verder waar je zat.
 - Bij **Boeken** voeg je epubs toe en laat je ze voorlezen door een Vlaamse stem, ook met het scherm uit. Je plaats blijft bewaard.
-- Het geluid komt uit de pagina zelf of uit een ander Spotify-toestel (**Speelt op**).
+- Het geluid komt uit de pagina zelf of uit een ander Spotify-toestel (tandwiel > **Speelt op**).
 
 ## Bestanden
 
@@ -32,7 +32,7 @@ Er is geen server, database of buildstap. Synchroniseren is optioneel en loopt v
 3. Maak een app aan op het [Spotify-dashboard](https://developer.spotify.com/dashboard) met **Web API** en **Web Playback SDK**.
 4. Vul als Redirect URI exact het adres van de pagina in, met de schuine streep op het einde.
 5. Open de pagina, plak de Client ID en meld je aan.
-6. Kies je lijsten via **Lijsten kiezen**.
+6. Kies je lijsten via het tandwiel > **Lijsten kiezen**.
 
 ## Veiligheid
 
@@ -44,7 +44,7 @@ Er is geen server, database of buildstap. Synchroniseren is optioneel en loopt v
 
 ## Aanpassen
 
-Wijzig `index.html` en verhoog het versienummer onderaan **Lijsten kiezen** (zoek op `Versie`). Na een wijziging op `main` kan het enkele minuten duren voor de pagina bijgewerkt is.
+Wijzig `index.html` en verhoog het versienummer onderaan **Instellingen** (tandwiel) (zoek op `Versie`). Na een wijziging op `main` kan het enkele minuten duren voor de pagina bijgewerkt is.
 
 ## Versies
 

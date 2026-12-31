@@ -57,6 +57,8 @@ footer .nm,footer .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
 .ctl button{width:52px;min-height:52px;padding:0;background:transparent}
 .ctl button.main{background:var(--acc);border-radius:50%}
 .ctl button.act{color:var(--acc);border-color:var(--acc)}
+#inst svg{width:26px;height:26px;fill:currentColor;display:block;margin:auto}
+button.row{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:0}button.row:active{background:var(--card)}
 .ctl svg{width:24px;height:24px;fill:currentColor;display:block;margin:auto}
 .seek{display:flex;gap:8px;align-items:center;flex:2 1 180px;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
 .seek input{flex:1;min-width:0;accent-color:var(--acc);height:40px}
@@ -81,7 +83,7 @@ footer .nm,footer .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
 </style>
 </head>
 <body>
-<header><button id="back" hidden>Terug</button><div class="tabs" id="tabs" hidden><button id="tLijst">Mijn lijsten</button><button id="tBoek">Boeken</button></div><h1 id="title">Mijn lijsten</h1><button id="dev" hidden></button><button id="edit" hidden>Lijsten kiezen</button></header>
+<header><button id="back" hidden>Terug</button><div class="tabs" id="tabs" hidden><button id="tLijst">Muziek</button><button id="tBoek">Boeken</button></div><h1 id="title">Mijn lijsten</h1><button id="inst" class="sq" aria-label="Instellingen" hidden><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button></header>
 <main id="main"></main>
 <footer id="foot" hidden>
   <img class="cov" id="fImg" alt=""><div class="tx"><span class="nm" id="fName"></span><span class="sub" id="fSub"></span></div>
@@ -90,6 +92,7 @@ footer .nm,footer .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
     <button id="bPrev"></button>
     <button id="bPlay" class="main"></button>
     <button id="bNext"></button>
+    <button id="bRij" aria-label="Wachtrij"><svg viewBox="0 0 24 24"><path d="M3 5h12v2H3zM3 10h12v2H3zM3 15h8v2H3zM14 13.5v7l6-3.5z"/></svg></button>
   </div>
   <div class="seek"><span id="tPos">0:00</span><input type="range" id="seek" min="0" max="1" value="0" aria-label="Positie"><span id="tDur">0:00</span></div>
 </footer>
@@ -224,7 +227,7 @@ const posNow=()=>now?Math.min(now.dur,now.pos+(now.paused?0:Math.min(Date.now()-
 function setNow(n){
   saveProgress();
   const key=x=>x?x.uri+x.ctx:"",ch=key(n)!==key(now);
-  now=n;drawFoot();if(ch)markActive();
+  now=n;drawFoot();if(ch){markActive();if(view==="rij")setTimeout(()=>view==="rij"&&rijView(true),900)}
 }
 let polling=false;
 async function poll(){
@@ -284,7 +287,7 @@ function drawFoot(){
     $("bPrev").innerHTML=now.ep?"−15 s":ico("M6 5h2v14H6zM20 5v14L9 12z");$("bPrev").ariaLabel=now.ep?"15 seconden terug":"Vorige";
     $("bNext").innerHTML=now.ep?"+30 s":ico("M16 5h2v14h-2zM4 5v14l11-7z");$("bNext").ariaLabel=now.ep?"30 seconden vooruit":"Volgende";
   }
-  $("bShuf").hidden=now.ep;$("bShuf").classList.toggle("act",!!now.shuf);$("bShuf").ariaPressed=String(!!now.shuf);
+  $("bShuf").hidden=$("bRij").hidden=now.ep;$("bShuf").classList.toggle("act",!!now.shuf);$("bShuf").ariaPressed=String(!!now.shuf);
   const p=now.paused?"M7 4v16l13-8z":"M6 4h4v16H6zM14 4h4v16h-4z";
   if($("bPlay").dataset.p!==p){$("bPlay").dataset.p=p;$("bPlay").innerHTML=ico(p);$("bPlay").ariaLabel=now.paused?"Afspelen":"Pauzeren"}
   $("seek").max=now.dur||1;$("tDur").textContent=fmt(now.dur||0);tick();
@@ -303,6 +306,7 @@ $("bShuf").onclick=async()=>{
   if(!now)return;const v=!now.shuf;
   try{await api("/me/player/shuffle?state="+v+"&device_id="+await target(),{method:"PUT"});store.set("shuf",v);if(now){now.shuf=v;drawFoot()}}catch(e){fail(e)}
 };
+$("bRij").onclick=()=>view==="rij"?$("back").onclick():go("rij");
 $("seek").oninput=e=>{dragging=true;$("tPos").textContent=fmt(+e.target.value)};
 $("seek").onchange=e=>{dragging=false;seekTo(+e.target.value)};
 
@@ -324,21 +328,19 @@ const lists=()=>store.get("lists",[]);
 const cache=new Map();
 function screen(name,title,back){
   view=name;gen++;redraw=null;$("title").textContent=title;$("back").hidden=!back;
-  const on=!!store.get("tok");$("edit").hidden=!on||name!=="home";$("dev").hidden=!on||/^(dev|boek|boeken|stem|sync)$/.test(name);
+  const on=!!store.get("tok");$("inst").hidden=!on||!/^(home|boeken|show)$/.test(name);
   const tab=on&&(name==="home"||name==="boeken");$("tabs").hidden=!tab;$("title").hidden=tab;$("tLijst").classList.toggle("on",name==="home");$("tBoek").classList.toggle("on",name==="boeken");document.body.classList.toggle("boek",name==="boek");
-  $("dev").textContent=device()?"Speelt op: "+device().name:"Speelt op: dit toestel";
   $("main").scrollTop=0;return gen;
 }
 $("back").onclick=()=>history.state?history.back():home();
-$("edit").onclick=()=>go("edit");
+$("inst").onclick=()=>go("inst");
 $("tLijst").onclick=()=>{if(view!=="home"){if(history.state)history.back();else home()}};
 $("tBoek").onclick=()=>{if(view!=="boeken"){go("boeken");boekSync().catch(()=>{})}};
-$("dev").onclick=()=>go("dev");
 function go(v,arg){history.pushState({v,arg},"");route(history.state)}
 function route(s){
   if(!store.get("tok"))return showSetup();
   if(!s)return home();
-  if(s.v==="edit")return editView();if(s.v==="dev")return devView();if(s.v==="sync")return syncView();if(s.v==="boeken")return boekenView();if(s.v==="boek")return boekView(s.arg);if(s.v==="stem")return stemView();
+  if(s.v==="inst")return instView();if(s.v==="rij")return rijView();if(s.v==="edit")return editView();if(s.v==="dev")return devView();if(s.v==="sync")return syncView();if(s.v==="boeken")return boekenView();if(s.v==="boek")return boekView(s.arg);if(s.v==="stem")return stemView();
   const l=lists().find(x=>x.uri===s.arg);l?showView(l):home();
 }
 addEventListener("popstate",e=>route(e.state));
@@ -429,6 +431,38 @@ function drawEpisodes(l,r){
   markActive();
 }
 
+/* ---------- Wachtrij ---------- */
+async function rijView(stil){
+  const g=stil?gen:screen("rij","Wachtrij",true);
+  if(!stil)$("main").replaceChildren(h("p",{class:"center"},"Wachtrij laden…"));
+  try{
+    const j=await api("/me/player/queue")||{};if(g!==gen)return;
+    // Spotify vult een lege wachtrij soms op met herhalingen van hetzelfde nummer
+    const nu=j.currently_playing;let vorig=nu&&nu.uri;
+    const rij=(j.queue||[]).filter(t=>{const ok=t&&t.uri&&t.uri!==vorig;if(ok)vorig=t.uri;return ok});
+    const inh=t=>[cover(pic(t.images||(t.album&&t.album.images),60)),h("div",{class:"tx"},h("div",{class:"nm"},t.name),h("div",{class:"sub"},t.artists?t.artists.map(a=>a.name).join(", "):(t.show&&t.show.name)||"")),h("span",{class:"sub"},fmt(t.duration_ms||0))];
+    if(!nu&&!rij.length)return $("main").replaceChildren(h("p",{class:"center"},"Er staat niets in de wachtrij. Start eerst een lijst bij Muziek."));
+    $("main").replaceChildren(...(nu?[h("h2",{},"Speelt nu"),h("div",{class:"row on"},inh(nu))]:[]),h("h2",{},"Hierna"),
+      ...(rij.length?rij.map((t,i)=>h("button",{class:"row",onclick:()=>naarRij(rij,i)},inh(t))):[h("p",{class:"sub"},"Hierna komt er niets meer.")]));
+  }catch(e){if(g===gen&&!stil)$("main").replaceChildren(h("div",{class:"center"},h("p",{},e.message),h("button",{onclick:()=>rijView()},"Opnieuw proberen")))}
+}
+function naarRij(rij,i){
+  const t=rij[i],ctx=now&&!now.ep&&now.ctx;
+  play(ctx?{context_uri:ctx,offset:{uri:t.uri}}:{uris:rij.slice(i).map(x=>x.uri)}).then(()=>setTimeout(()=>view==="rij"&&rijView(true),1200)).catch(fail);
+}
+
+/* ---------- Instellingen ---------- */
+function instView(){
+  screen("inst","Instellingen",true);
+  const rij=(naam,sub,knop,v)=>h("div",{class:"row"},h("div",{class:"tx"},h("div",{class:"nm"},naam),h("div",{class:"sub"},sub)),h("button",{onclick:()=>go(v),ariaLabel:knop+": "+naam},knop));
+  $("main").replaceChildren(h("div",{class:"form"},
+    rij("Speelt op",device()?device().name:"Dit toestel","Wijzigen","dev"),
+    rij("Lijsten kiezen",lists().length+" van "+MAX+" op je scherm","Kiezen","edit"),
+    rij("Stem voor boeken",stem().naam,"Kiezen","stem"),
+    rij("Je toestellen",sync()?"Gekoppeld: tegels en boeken zijn overal hetzelfde.":"Houd je tegels en boeken gelijk op je laptop, tablet en gsm.",sync()?"Bekijken":"Instellen","sync"),
+    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"Versie 6")));
+}
+
 /* ---------- Lijsten kiezen ---------- */
 function parse(s){
   const m=s.trim().match(/(?:open\.spotify\.com\/(?:intl-[a-z-]+\/)?|spotify:)(playlist|show|album)[\/:]([A-Za-z0-9]{22})/);
@@ -479,8 +513,7 @@ function editView(){
     try{const l=await lookup(p);l.name=l.name||"Naamloze lijst";if(addList(l)){link.value="";refresh()}}catch(x){fail(x)}finally{btn.disabled=false}
   }},link),btn=h("button",{class:"main"},"Toevoegen");form.append(btn);
   redraw=refresh;
-  $("main").replaceChildren(h("div",{class:"row"},h("div",{class:"tx"},h("div",{class:"nm"},"Je toestellen"),h("div",{class:"sub"},sync()?"Gekoppeld: je tegels zijn op elk toestel hetzelfde.":"Houd je tegels gelijk op je laptop, tablet en gsm.")),h("button",{onclick:()=>go("sync")},sync()?"Bekijken":"Instellen")),mine,h("h2",{},"Lijst van Spotify toevoegen"),h("p",{class:"sub"},"Kies in Spotify bij de lijst: Delen, Link kopiëren."),form,lib,
-    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"Versie 5"));
+  $("main").replaceChildren(mine,h("h2",{},"Lijst van Spotify toevoegen"),h("p",{class:"sub"},"Kies in Spotify bij de lijst: Delen, Link kopiëren."),form,lib);
   drawMine();
   const pages=async p=>{let out=[],n=p;for(let i=0;n&&i<6;i++){const j=await api(n);out=out.concat(j.items||[]);n=j.next}return out.filter(Boolean)};
   Promise.all([pages("/me/shows?limit=50"),pages("/me/playlists?limit=50")]).then(([s,p])=>{
