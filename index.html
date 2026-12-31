@@ -6,7 +6,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#171b26">
 <meta name="referrer" content="no-referrer">
-<title>Mijn lijsten</title>
+<title>SpotifyLight</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#171b26;--card:#232939;--line:#3a435a;--text:#f3f1ea;--dim:#aeb6c8;--acc:#ffb84d;--on:#241700;--bad:#ff9a8a}
 *{box-sizing:border-box}
@@ -83,7 +86,7 @@ button.row{width:100%;text-align:left;background:none;border:0;border-bottom:1px
 </style>
 </head>
 <body>
-<header><button id="back" hidden>Terug</button><div class="tabs" id="tabs" hidden><button id="tLijst">Muziek</button><button id="tBoek">Boeken</button></div><h1 id="title">Mijn lijsten</h1><button id="inst" class="sq" aria-label="Instellingen" hidden><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button></header>
+<header><button id="back" hidden>Terug</button><div class="tabs" id="tabs" hidden><button id="tLijst">Muziek</button><button id="tBoek">Boeken</button></div><h1 id="title">SpotifyLight</h1><button id="inst" class="sq" aria-label="Instellingen" hidden><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button></header>
 <main id="main"></main>
 <footer id="foot" hidden>
   <img class="cov" id="fImg" alt=""><div class="tx"><span class="nm" id="fName"></span><span class="sub" id="fSub"></span></div>
@@ -186,7 +189,7 @@ function initSdk(fresh){
   const p=localReady=(async()=>{
     await loadScript();
     return new Promise((ok,no)=>{
-      const pl=sdk=new Spotify.Player({name:"Mijn lijsten (dit scherm)",volume:1,enableMediaSession:true,getOAuthToken:cb=>token().then(cb).catch(fail)});
+      const pl=sdk=new Spotify.Player({name:"SpotifyLight (dit scherm)",volume:1,enableMediaSession:true,getOAuthToken:cb=>token().then(cb).catch(fail)});
       const on=(ev,fn)=>pl.addListener(ev,x=>{if(pl===sdk)fn(x)});
       on("ready",({device_id})=>{localId=device_id;pl.wasReady=true;ok(device_id)});
       on("not_ready",()=>{localId=null});
@@ -346,7 +349,7 @@ function route(s){
 addEventListener("popstate",e=>route(e.state));
 
 function showSetup(msg){
-  screen("setup","Mijn lijsten instellen");
+  screen("setup","SpotifyLight instellen");
   const okHost=location.protocol==="https:"||location.hostname==="127.0.0.1";
   if(!okHost)return $("main").replaceChildren(h("div",{class:"form"},h("p",{},"Dit bestand moet op een https-adres staan. Spotify laat aanmelden vanaf een los bestand niet toe.")));
   const inp=h("input",{id:"cid",value:store.get("cid",""),autocomplete:"off",spellcheck:false,placeholder:"32 tekens"});
@@ -366,7 +369,7 @@ function showSetup(msg){
 }
 
 function home(){
-  const g=screen("home","Mijn lijsten"),ls=lists();
+  const g=screen("home","Muziek"),ls=lists();
   if(!ls.length)return $("main").replaceChildren(h("div",{class:"center"},h("p",{},"Je hebt nog geen lijsten gekozen."),h("button",{class:"main",onclick:()=>go("edit")},"Lijsten kiezen")));
   $("main").replaceChildren(h("div",{class:"grid"},ls.map(l=>{
     const pod=l.type==="show",sub=h("div",{class:"sub"},pod?"Podcast":l.type==="album"?"Album":"Afspeellijst");
@@ -460,7 +463,7 @@ function instView(){
     rij("Lijsten kiezen",lists().length+" van "+MAX+" op je scherm","Kiezen","edit"),
     rij("Stem voor boeken",stem().naam,"Kiezen","stem"),
     rij("Je toestellen",sync()?"Gekoppeld: tegels en boeken zijn overal hetzelfde.":"Houd je tegels en boeken gelijk op je laptop, tablet en gsm.",sync()?"Bekijken":"Instellen","sync"),
-    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"Versie 6")));
+    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"Versie 7")));
 }
 
 /* ---------- Lijsten kiezen ---------- */
