@@ -1,0 +1,122 @@
+/* SpotifyRetro: uiterlijk van een cassettedeck. Wordt na de basisstijl in index.html geladen. */
+:root{--bg:#c9cacc;--card:#efefee;--line:#9b9d9d;--text:#1d1f20;--dim:#41464a;--acc:#7d4300;--on:#2a1804;--bad:#9c1c12;
+  --knop:url(beelden/knop.webp) 50 fill/10px;--aan:url(beelden/knop-aan.webp) 56 fill/12px;--paneel:url(beelden/paneel.webp) 48 fill/28px}
+body{background:#c9cacc url(beelden/metaal.webp) 50% 0/cover}
+/* Knoppen: het beeld wordt in negen vakken gesneden, zodat de rand bij elke breedte even dik blijft */
+button{background:none;border:1px solid transparent;border-image:var(--knop);border-radius:7px;font-weight:700;padding:0 22px;min-height:50px;text-shadow:0 1px 0 rgba(255,255,255,.45);transition:transform .08s,filter .15s}
+button.main{background:none;border-color:transparent;border-image:var(--aan);color:var(--on)}
+button:active{background:none;border-image:var(--aan);transform:translateY(2px);filter:brightness(.93)}
+.sq{padding:0;width:50px}
+button.row,.zin,.hs button,.tile,#toast button{border-image:none!important;text-shadow:none;transform:none!important}
+button.row{border-bottom-color:var(--line);padding:10px 0}.zin{padding:0;min-height:0}.hs button{border-bottom-color:var(--line);padding:0 16px}
+.row .cov{box-shadow:0 1px 3px rgba(0,0,0,.5)}button.row,.zin,.hs button{font-weight:400}.hs button.on{background:#f7dfb6}
+#toast{color:#fff}#toast button{color:#1d1f20}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:40px;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#050606;box-shadow:0 1px 0 #555b5c}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:26px;margin-top:-10px;border-radius:4px;border:1px solid #333;background:linear-gradient(90deg,#cfcfce 44%,#c26a00 44% 56%,#f4f4f3 56%)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#050606}
+input[type=range]::-moz-range-thumb{width:22px;height:26px;border-radius:4px;border:1px solid #333;background:#e4e4e3}
+
+/* Kop */
+header{order:-4;padding:9px 18px;gap:14px 18px;border-bottom:1px solid #8f9191;box-shadow:0 1px 0 #fff;flex:none}
+.tabs{flex:none;gap:6px}
+.tabs button,.tabs button.on{background:none;border-color:transparent;color:#1d1f20;font-size:18px;padding:0 24px}
+.tabs button.on{color:var(--on)}.tabs button.on,.tabs button:active{border-image:var(--aan)}
+#knoppen{display:flex;gap:12px;margin-left:auto}#knoppen button{font-weight:700}
+#title{flex:1}#inst{margin-left:0}
+#knoppen[hidden]~#inst{margin-left:auto}
+
+/* Spelers onderaan (compact) */
+footer{--text:#f3f1ea;--dim:#c3c8c7;--acc:#ffb84d;--line:#4a4e50;--card:#2a2f30;color:var(--text);background:linear-gradient(115deg,#2b3231,#171d1d 45%,#1d2424);border-top:2px solid #070909}
+footer button,.dek button{color:#1d1f20}
+.ctl button,.ctl button.main{background:none;border-radius:7px}
+.ctl button.act{border-image:var(--aan);color:#1d1f20;border-color:transparent}
+.dek .ctl .main{border-image:var(--knop)}.dek .ctl .main[aria-label=Pauzeren],.dek .ctl .main.speelt,.dek .ctl .main:active{border-image:var(--aan)}
+.cas,.vu,.klok{display:none}
+
+/* Cassettedeck */
+.dek{display:grid!important;order:-3;flex:none;margin:12px 18px 0;padding:20px 28px 20px 26px;border:1px solid transparent;color:#f3f1ea;column-gap:20px;row-gap:10px;align-items:center;
+  --h:158px;--c:240px;--v:146px;--r:202px;
+  grid-template:"hoes cas vu klok" auto "hoes cas tx ctl" auto "hoes cas seek ctl" auto/auto auto minmax(0,1fr) var(--r);
+  background:none;border-image:var(--paneel);filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.dek[hidden]{display:none!important}
+.dek .hoes{grid-area:hoes;width:var(--h);height:var(--h);border-radius:3px;object-fit:cover;border:solid #2a2d2f;border-width:4px 4px 4px 10px;box-shadow:0 0 0 1px #6b6f71,0 4px 9px rgba(0,0,0,.6);background:#3d4142;box-sizing:content-box}
+.dek .hoes.boekcov{width:auto;max-width:calc(var(--h)*.8);aspect-ratio:auto;margin:0;cursor:pointer}.dek .hoes.leeg{width:calc(var(--h)*.66);padding:8px;box-sizing:border-box}
+.dek .tx{grid-area:tx;min-width:0;align-self:start}
+.dek .nm{font-size:21px;line-height:1.2;color:#ffd9a0;text-shadow:0 0 14px rgba(255,150,50,.55);white-space:normal;display:-webkit-box}
+.dek .sub{color:#c3c8c7;margin-top:3px}
+.dek .seek{grid-area:seek;order:0;align-self:end}.dek .seek input{height:30px}
+.dek .ctl{grid-area:ctl;display:grid;grid-template-columns:repeat(4,1fr);gap:9px 6px;align-self:center}
+.dek .ctl button{width:auto;min-width:0;padding:0;min-height:46px;font-size:14px;border-radius:6px}
+.dek .ctl .main{grid-column:1/-1;order:-1;display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;min-height:54px}
+.dek .ctl .main svg{margin:0;width:26px;height:26px}.dek #bPlay::after{content:attr(aria-label)}
+.dek .vu{grid-area:vu;display:block;position:relative;width:var(--v);aspect-ratio:747/606;filter:drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 12px rgba(255,190,100,.18))}
+.vu img,.vu svg{position:absolute;inset:0;width:100%;height:100%}
+.dek .klok{grid-area:klok;display:block;justify-self:center;background:#140a02;border-radius:6px;padding:7px 10px;box-shadow:inset 0 0 10px #000,0 0 0 2px #0a0c0c,0 0 0 3px #4a4d4e;text-align:center;font-size:13px;color:#e8b67c}
+.klok svg{height:28px;display:block;margin:auto;fill:#ff9a2e;filter:drop-shadow(0 0 4px rgba(255,138,30,.8))}
+
+/* Cassette: alle maten zijn een deel van de breedte */
+.dek .cas{grid-area:cas;display:block;position:relative;width:var(--c);aspect-ratio:1032/678;container-type:inline-size;filter:drop-shadow(0 5px 7px rgba(0,0,0,.55))}
+.cas>img,.raam>img:not(.spoel){position:absolute;inset:0;width:100%;height:100%}
+.etiket{position:absolute;left:7%;width:85.8%;top:10.1%;height:62.7%;clip-path:polygon(3.4% 0,96.6% 0,100% 7%,100% 98%,99% 100%,1% 100%,0 98%,0 7%)}
+.etiket .art{position:absolute;inset:0 0 25%;overflow:hidden;mix-blend-mode:multiply}.art img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block}
+.etiket .lbl{position:absolute;left:4%;right:4%;bottom:0;height:25%;display:flex;align-items:center;justify-content:center;color:#2a2219;font-weight:700;font-size:max(13px,6cqw);line-height:1.2}
+.lbl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.raam{position:absolute;left:22%;width:56%;top:25.5%;aspect-ratio:1596/476;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.raam i,.raam .spoel{position:absolute;top:51%;aspect-ratio:1;border-radius:50%;translate:-50% -50%}.raam i{width:17.5%;background:#0b0c0d}.raam .spoel{width:20%;filter:brightness(.93)}
+.raam .l{left:15.9%}.raam .r{left:84.6%}
+
+/* Rek met cassettedoosjes */
+#kop{order:-2;flex:none;margin:20px 22px 0;font-size:19px;display:none}#kop.fout{display:block!important;color:var(--bad)}
+body[data-v=home] main,body[data-v=boeken] main{margin:12px 18px 14px;padding:0 14px;border:15px solid transparent;border-image:var(--paneel);overflow:auto hidden;scrollbar-width:none;display:flex;align-items:center;scroll-snap-type:x proximity;scroll-padding:16px}
+.grid,.boeken{display:flex;gap:16px;padding:0;margin:0;max-width:none}
+.tile,.tile:active{filter:none;min-height:0;flex:none;scroll-snap-align:start;padding:5px 5px 5px 11px;border-radius:5px;background:linear-gradient(90deg,#17191a,#5d6163 4px,#26292a 9px,#3b3f41);box-shadow:inset 0 1px 0 #8b8f91,0 5px 10px rgba(0,0,0,.5);opacity:1}
+.tile .cov{width:var(--th,170px);height:var(--th,170px);border-radius:0;margin:0}
+.tile .boekcov{width:calc(var(--th,170px)*.66);height:var(--th,170px);aspect-ratio:auto;border-radius:0;margin:0}
+.tile .boekcov.leeg{padding:8px;font-size:15px}
+.tile .nm,.tile .sub{background:#f1e7cf;color:#221c14;padding:5px 8px 0;font-size:15px;line-height:1.25;width:var(--tw,170px)}
+.boeken .tile .nm,.boeken .tile .sub{width:calc(var(--th,170px)*.66)}
+.tile .sub,.tile .sub.new{padding:0 8px 6px;font-size:13px;font-weight:400;color:#54493a}.tile .sub.new{color:#8a3c00;font-weight:700}.tile .bar{display:none}
+.tile.on{outline:3px solid #ffb04a;outline-offset:3px}.tile.on .cov{outline:0}.tile.on .nm{color:#221c14}
+body[data-v=home] .center,body[data-v=boeken] .center{color:#fff;margin:auto;padding:20px}
+body[data-v=boeken] #foot{display:none!important}
+
+@media(min-width:1100px) and (min-height:720px){
+  header{padding:12px 24px;flex-wrap:wrap}.tabs button{min-height:48px;font-size:19px}
+  #inst{order:1;margin-left:auto}#knoppen{order:2;flex-basis:100%;margin:0 6px 4px}
+  .dek{margin:12px 24px 0;padding:24px 40px 24px 34px;column-gap:28px;row-gap:8px;--h:206px;--c:326px;--v:190px;--r:226px}
+  .dek .nm{font-size:27px}.dek .sub{font-size:17px}.klok svg{height:38px}.dek .ctl .main{min-height:66px;font-size:21px}
+  body[data-v=home] #kop,body[data-v=boeken] #kop{display:block}
+  body[data-v=home] main,body[data-v=boeken] main{margin:12px 24px 18px}.grid,.boeken{gap:22px}
+}
+/* Gsm, en elk scherm dat te laag is voor deck en rek samen: de hele pagina schuift */
+@media(max-width:760px),(max-height:480px){
+  body[data-v=home],body[data-v=boeken]{height:auto;min-height:100dvh}
+  header{padding:8px 12px}body[data-v=home] #knoppen{display:none}#inst{margin-left:auto}
+  #knoppen{order:3;flex-basis:100%;margin:0}
+  body[data-v=home] #kop,body[data-v=boeken] #kop{display:block}#kop{margin:22px 16px 0}
+  body[data-v=home] main,body[data-v=boeken] main{display:block;overflow:visible;margin:10px 12px 20px;padding:14px 6px;flex:none}
+  .grid,.boeken{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+  .tile .cov,.tile .boekcov,.tile .nm,.tile .sub,.boeken .tile .nm,.boeken .tile .sub{width:100%}.tile .cov{height:auto}.tile .boekcov{height:auto;aspect-ratio:2/3}
+}
+@media(max-width:760px){
+  .dek{margin:12px 12px 0;padding:24px 22px;gap:14px 12px;--h:104px;--c:min(186px,100%);--v:158px;
+    grid-template:"hoes cas" auto "tx tx" auto "vu klok" auto "seek seek" auto "ctl ctl" auto/auto minmax(0,1fr)}
+  .dek .cas{justify-self:end}.dek .klok{justify-self:end}.klok svg{height:31px}
+  .dek .hoes{border-width:3px 3px 3px 8px}
+  .dek .ctl .main{min-height:56px}.dek .ctl button{min-height:48px}
+}
+@media(max-width:760px){.dek{grid-template-columns:minmax(0,auto) minmax(0,1fr)}.dek .vu{grid-column:1/2;margin:0}}
+/* Boek: ook in een laag rek moet de titel leesbaar blijven */
+@media(min-width:761px) and (min-height:481px){
+  .boeken .tile .boekcov,.boeken .tile .nm,.boeken .tile .sub{width:max(116px,var(--th,170px)*.66)}
+  .boeken .tile .boekcov{object-fit:contain;background:#17191a}.boeken .tile .boekcov.leeg{background:#3d5a73}
+}
+/* Tablet rechtop: deck in drie rijen, rek met meerdere rijen */
+@media(min-width:761px) and (max-width:940px) and (orientation:portrait){
+  .dek{--v:176px;column-gap:24px;row-gap:14px;grid-template:"hoes cas vu" auto "tx tx klok" auto "seek seek seek" auto "ctl ctl ctl" auto/auto 1fr auto}
+  .dek .cas,.dek .vu{justify-self:center}.dek .ctl{grid-template-columns:2fr repeat(4,1fr)}.dek .ctl .main{grid-column:auto}
+  .dek .ctl .toets{grid-column:span 2!important}
+  body[data-v=home] main,body[data-v=boeken] main{overflow:hidden auto;display:block;padding:16px 14px}
+  .grid,.boeken{flex-wrap:wrap;justify-content:center;gap:18px}
+}
