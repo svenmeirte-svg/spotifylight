@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#171b26">
+<meta name="robots" content="noindex">
+<title>Voorleestest</title>
+<style>
+:root{--bg:#171b26;--card:#232939;--line:#3a435a;--text:#f3f1ea;--dim:#aeb6c8;--acc:#ffb84d;--on:#241700;--bad:#ff9a8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:18px/1.4 Roboto,system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:26px;margin:0 0 8px}h2{font-size:20px;margin:0 0 4px}
+p{margin:0 0 12px}.dim{color:var(--dim);font-size:16px}
+section{background:var(--card);border-radius:12px;padding:16px;margin:16px 0}
+button,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:50px;padding:0 18px}
+select{width:100%}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.res{margin:12px 0 0;font-weight:700}.ok{color:var(--acc)}.bad{color:var(--bad)}
+ol{padding-left:22px;margin:0}li{margin:6px 0}
+pre{white-space:pre-wrap;font-size:14px;color:var(--dim);margin:0 0 12px;max-height:300px;overflow:auto}
+label{display:block;font-weight:700;margin-bottom:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Voorleestest</h1>
+<p>Zo zie je welke manier van voorlezen blijft spelen als je scherm uit is.</p>
+<section>
+<ol>
+<li>Start een test en wacht tot je geluid hoort.</li>
+<li>Zet je scherm uit met de aan-uitknop en luister 2 minuten.</li>
+<li>Zet je scherm weer aan. Het resultaat staat bij de test.</li>
+</ol>
+</section>
+<section>
+<label for="voice">Stem</label>
+<select id="voice"></select>
+<p class="dim" id="vinfo" style="margin:8px 0 0"></p>
+</section>
+<section><h2>Test 1: stem van je tablet</h2><p class="dim">De gewone manier, gratis.</p><button class="main" data-t="1">Start test 1</button><p class="res" id="r1" role="status"></p></section>
+<section><h2>Test 2: stem van je tablet met stil geluid</h2><p class="dim">Ook gratis. Een onhoorbaar geluid op de achtergrond moet Chrome wakker houden.</p><button class="main" data-t="2">Start test 2</button><p class="res" id="r2" role="status"></p></section>
+<section><h2>Test 3: geluidsbestanden</h2><p class="dim">Zo zou Google Cloud werken. Je hoort hier zachte tonen in plaats van een stem.</p><button class="main" data-t="3">Start test 3</button><p class="res" id="r3" role="status"></p></section>
+<section><h2>Verslag</h2><pre id="log">Nog geen test gestart.</pre><button id="copy">Verslag kopiëren</button></section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const ZINNEN=["Dit is een test van de Vlaamse voorleesstem.","Zet nu het scherm van je tablet uit en blijf luisteren.","De trein naar Gent vertrok die ochtend met tien minuten vertraging.","Op het perron stond een man met een rode sjaal te wachten.","Hij keek op zijn horloge en zuchtte.","In de verte klonk de bel van de kerk.","Een vrouw met een koffer vroeg of deze plaats nog vrij was.","Buiten begon het zachtjes te regenen.","Niemand zei iets, tot de trein eindelijk vertrok.","Achter het raam gleden de velden voorbij."];
+let run=0,actief=0,utt=null,hiddenAt=0,laatste=0,stappen=0,regels=[];
+const audio=new Audio(),stil=new Audio();
+const tijd=()=>new Date().toLocaleTimeString("nl-BE");
+function log(t){regels.push(tijd()+"  "+(document.hidden?"[scherm uit] ":"")+t);$("log").textContent=regels.join("\n")}
+function wav(sec,f){
+  const sr=8000,n=sr*sec,b=new ArrayBuffer(44+n*2),d=new DataView(b),s=(o,x)=>[...x].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));
+  s(0,"RIFF");d.setUint32(4,36+n*2,true);s(8,"WAVEfmt ");d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,sr,true);d.setUint32(28,sr*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);s(36,"data");d.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)d.setInt16(44+i*2,f(i/sr),true);
+  return URL.createObjectURL(new Blob([b],{type:"audio/wav"}));
+}
+const STIL=wav(10,t=>Math.sin(t*440)>0?2:-2);
+const TONEN=[262,330,392,523].map(hz=>wav(6,t=>{const p=t%1.5;return p<.5?Math.sin(2*Math.PI*hz*t)*5000*Math.sin(Math.PI*p/.5):Math.sin(t*440)>0?2:-2}));
+function stemmen(){
+  const alle=speechSynthesis.getVoices(),be=alle.filter(v=>/^nl[-_]be/i.test(v.lang)),nl=alle.filter(v=>/^nl/i.test(v.lang)&&!be.includes(v)),oud=$("voice").value;
+  $("voice").replaceChildren(new Option("Standaard Vlaams (nl-BE)",""),...[...be,...nl].map(v=>new Option(v.name+" ("+v.lang+")",v.voiceURI)));
+  if([...$("voice").options].some(o=>o.value===oud))$("voice").value=oud;
+  $("vinfo").textContent="Gevonden: "+be.length+" Vlaamse en "+nl.length+" andere Nederlandse.";
+}
+if("speechSynthesis"in window){stemmen();speechSynthesis.addEventListener("voiceschanged",stemmen)}
+else $("vinfo").textContent="Deze browser kan geen tekst voorlezen. Probeer Chrome.";
+function stap(t){laatste=Date.now();stappen++;log(t)}
+function spreek(id,i){
+  if(id!==run)return;
+  const v=speechSynthesis.getVoices().find(x=>x.voiceURI===$("voice").value);
+  utt=new SpeechSynthesisUtterance(ZINNEN[i%ZINNEN.length]);utt.lang=v?v.lang.replace("_","-"):"nl-BE";if(v)utt.voice=v;
+  utt.onstart=()=>{if(id===run)log("Zin "+(i+1)+" begint")};
+  utt.onend=()=>{if(id===run){stap("Zin "+(i+1)+" klaar");spreek(id,i+1)}};
+  utt.onerror=e=>{if(id===run){log("Fout bij zin "+(i+1)+": "+e.error);setTimeout(()=>spreek(id,i+1),1000)}};
+  speechSynthesis.speak(utt);
+}
+function toon(id,i){
+  if(id!==run)return;
+  audio.src=TONEN[i%TONEN.length];
+  audio.onended=()=>{if(id===run){stap("Bestand "+(i+1)+" klaar");toon(id,i+1)}};
+  audio.play().catch(e=>log("Fout: "+e.message));
+}
+function media(t){if("mediaSession"in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:t,artist:"Voorleestest"});navigator.mediaSession.playbackState="playing"}}
+stil.loop=true;stil.src=STIL;
+stil.addEventListener("pause",()=>{if(actief===2){log("Stil geluid werd gepauzeerd, start opnieuw");stil.play().catch(e=>log("Herstarten mislukt: "+e.message))}});
+function stop(){
+  run++;actief=0;if("speechSynthesis"in window)speechSynthesis.cancel();audio.onended=null;audio.pause();stil.pause();
+  if("mediaSession"in navigator)navigator.mediaSession.playbackState="none";
+  document.querySelectorAll("[data-t]").forEach(b=>b.textContent="Start test "+b.dataset.t);
+}
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{
+  const n=+b.dataset.t,was=actief;stop();if(was===n){log("Test "+n+" gestopt");return}
+  if(n<3&&!("speechSynthesis"in window)){$("r"+n).textContent="Niet mogelijk in deze browser.";return}
+  actief=n;hiddenAt=0;laatste=Date.now();b.textContent="Stop test "+n;$("r"+n).className="res";$("r"+n).textContent="Bezig. Zet nu je scherm uit.";
+  log("--- Test "+n+" gestart ---");
+  if(n===2){stil.play().catch(e=>log("Stil geluid mislukt: "+e.message));media("Test 2")}
+  if(n===3){media("Test 3");toon(run,0)}else spreek(run,0);
+});
+document.addEventListener("visibilitychange",()=>{
+  if(!actief)return;
+  if(document.hidden){hiddenAt=Date.now();stappen=0;log("Pagina niet meer zichtbaar");return}
+  if(!hiddenAt)return;
+  const uit=Math.round((Date.now()-hiddenAt)/1000),stilte=Math.round((Date.now()-laatste)/1000),r=$("r"+actief);
+  hiddenAt=0;log("Terug zichtbaar na "+uit+" s, "+stappen+" stukken afgespeeld, laatste "+stilte+" s geleden");
+  if(uit<60){r.className="res";r.textContent="Te kort: "+uit+" seconden. Laat je scherm 2 minuten uit.";return}
+  const ok=stappen>0&&stilte<20;r.className="res "+(ok?"ok":"bad");
+  r.textContent=ok?"Bleef lopen: "+uit+" seconden met scherm uit. Hoorde je ook de hele tijd geluid?":"Viel stil: na "+Math.max(0,uit-stilte)+" van de "+uit+" seconden.";
+});
+$("copy").onclick=async()=>{
+  const t=navigator.userAgent+"\n"+$("vinfo").textContent+"\nStem: "+($("voice").selectedOptions[0]||{}).text+"\n"+[1,2,3].map(n=>"Test "+n+": "+($("r"+n).textContent||"niet gedaan")).join("\n")+"\n\n"+regels.join("\n");
+  try{await navigator.clipboard.writeText(t);$("copy").textContent="Gekopieerd"}catch{$("copy").textContent="Kopiëren lukt niet, neem een schermafbeelding"}
+};
+</script>
+</body>
+</html>
