@@ -1,4 +1,4 @@
-# Mijn lijsten: lichte Spotify-interface
+# SpotifyLight: lichte Spotify-interface
 
 Een eenvoudige webpagina die tot 9 zelfgekozen Spotify-afspeellijsten, albums en podcasts toont als grote tegels. Bedoeld voor een tablet waarop de gewone Spotify-app traag is.
 
@@ -21,6 +21,7 @@ Een eenvoudige webpagina die tot 9 zelfgekozen Spotify-afspeellijsten, albums en
 | `qrcode.js` | Maakt de QR-code om een toestel te koppelen (Kazuhiko Arase, MIT-licentie) |
 | `boeken.js` | Boeken: epub inlezen, voorlezen en je plaats bewaren |
 | `sync/GOOGLE-CLOUD.md` | Stappen om de Vlaamse stemmen in te stellen |
+| `manifest.webmanifest`, `icon*` | Naam en icoon van de app op je startscherm |
 | `README.md` | Deze uitleg |
 
 Er is geen server, database of buildstap. Synchroniseren is optioneel en loopt via een Google-script in je eigen account. De speler (Web Playback SDK) wordt rechtstreeks bij Spotify geladen.
