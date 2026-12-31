@@ -87,7 +87,7 @@ button.row{width:100%;text-align:left;background:none;border:0;border-bottom:1px
 <link rel="stylesheet" href="retro.css">
 </head>
 <body>
-<header><button id="back" hidden>Terug</button><div class="tabs" id="tabs" hidden><button id="tLijst">Muziek</button><button id="tBoek">Boeken</button></div><h1 id="title">SpotifyRetro</h1><div id="knoppen" hidden></div><button id="inst" class="sq" aria-label="Instellingen" hidden><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button></header>
+<header><button id="back" hidden>Terug</button><div class="tabs" id="tabs" hidden><button id="tLijst">Muziek</button><button id="tBoek">Boeken</button></div><h1 id="title">SpotifyRetro</h1><button id="inst" class="sq" aria-label="Instellingen" hidden><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button></header>
 <section id="bdek" class="dek" aria-label="Verder luisteren" hidden></section>
 <h2 id="kop"></h2>
 <main id="main"></main>
@@ -444,9 +444,11 @@ function instView(){
   $("main").replaceChildren(h("div",{class:"form"},
     rij("Speelt op",device()?device().name:"Dit toestel","Wijzigen","dev"),
     rij("Lijsten kiezen",lists().length+" van "+MAX+" op je scherm","Kiezen","edit"),
+    h("div",{class:"row"},h("div",{class:"tx"},h("div",{class:"nm"},"Boeken"),h("div",{class:"sub",id:"aantalBoeken"})),boekKnop()),
     rij("Stem voor boeken",stem().naam,"Kiezen","stem"),
     rij("Je toestellen",sync()?"Gekoppeld: tegels en boeken zijn overal hetzelfde.":"Houd je tegels en boeken gelijk op je laptop, tablet en gsm.",sync()?"Bekijken":"Instellen","sync"),
-    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"SpotifyRetro, proefversie 1")));
+    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"SpotifyRetro, proefversie 2")));
+  telBoeken();
 }
 
 /* ---------- Lijsten kiezen ---------- */

@@ -85,20 +85,25 @@ async function boekenView(){
       h("div",{class:"seek"},h("div",{class:"bar",style:"flex:1;max-width:none;margin:0;background:#050606;height:6px"},h("i",{id:"bdBalk",style:"background:#ffb04a"}))),
       h("div",{class:"ctl"},h("button",{class:"main",id:"bdSpeel",onclick:metBoek(bKnop)}),kn("Vorig hoofdstuk",SVG.vorig,()=>bHoofdstuk(-1)),kn("Volgend hoofdstuk",SVG.volg,()=>bHoofdstuk(1))));
   }
-  $("main").replaceChildren(alle.length?h("div",{class:"boeken"},alle.map(({b,p})=>h("button",{class:"tile"+(b.id===dekId?" on":""),onclick:()=>openBoek(b.id)},omslagEl(b),h("div",{class:"nm"},b.titel),h("div",{class:"sub"},rest(b,p))))):h("div",{class:"center"},h("p",{},"Je hebt nog geen boeken. Voeg een epub toe om ze te laten voorlezen.")));
+  $("main").replaceChildren(alle.length?h("div",{class:"boeken"},alle.map(({b,p})=>h("button",{class:"tile"+(b.id===dekId?" on":""),onclick:()=>openBoek(b.id)},omslagEl(b),h("div",{class:"nm"},b.titel),h("div",{class:"sub"},rest(b,p))))):h("div",{class:"center"},h("p",{},"Je hebt nog geen boeken. Voeg een epub toe om ze te laten voorlezen."),h("button",{class:"main",onclick:()=>boekKeuze.click()},"Boek toevoegen")));
   tekenBoekdek();fit();
 }
 const bToonBasis=bToon;
 bToon=function(alles){bToonBasis(alles);tekenBoekdek()};
 
-/* ---------- Knoppen in de kop ---------- */
+/* ---------- Boek toevoegen ---------- */
+let boekKeuze;
+const boekKnop=()=>h("button",{ariaLabel:"Toevoegen: Boeken",onclick:()=>boekKeuze.click()},"Toevoegen");
+async function telBoeken(){
+  const n=new Set([...(await boekenHier()),...(sync()?store.get("boekenDrive",[]):[])].map(b=>b.id)).size,e=$("aantalBoeken");
+  if(e)e.textContent=n?n+(n===1?" boek":" boeken"):"Nog geen boeken";
+}
+
+/* ---------- Schermwissel ---------- */
 function retroScherm(naam){
   document.body.dataset.v=naam;scrollTo(0,0);
-  const kn=$("knoppen"),muziek=naam==="home",boeken=naam==="boeken";kn.hidden=!(muziek||boeken)||!store.get("tok");$("bdek").hidden=true;
+  const muziek=naam==="home";$("bdek").hidden=true;
   $("kop").textContent=muziek?"Je afspeellijsten":"Je boeken";$("kop").classList.remove("fout");
-  if(muziek)kn.replaceChildren(h("button",{class:"main",onclick:()=>go("edit")},"Afspeellijst toevoegen"),h("button",{onclick:()=>go("rij")},"Wachtrij"));
-  if(boeken){const kies=h("input",{type:"file",accept:".epub,application/epub+zip",multiple:true,hidden:true,onchange:()=>{voegToe([...kies.files]);kies.value=""}});
-    kn.replaceChildren(h("button",{class:"main",onclick:()=>kies.click()},"Boek toevoegen"),h("button",{onclick:()=>go("stem")},"Stem"),kies)}
   dekMuziek();
 }
 // Hoogte van de hoezen: zo groot als het rek toelaat
@@ -147,7 +152,8 @@ function beeld(t){
   if(D===M){const s=Math.floor(posNow()/1000);s<6000?M.klok.zet(Math.floor(s/60),s%60):M.klok.zet(Math.floor(s/3600),Math.floor(s/60)%60)}
 }
 function retroStart(){
-  M=deel();B=deel("uur nog te gaan");
+  boekKeuze=h("input",{type:"file",accept:".epub,application/epub+zip",multiple:true,hidden:true,onchange:async()=>{const fs=[...boekKeuze.files];boekKeuze.value="";await voegToe(fs);telBoeken()}});
+  document.body.append(boekKeuze);M=deel();B=deel("uur nog te gaan");
   $("fImg").classList.add("hoes");$("fImg").after(M.cas,M.vu,M.klok);
   const basis=$("bPlay").onclick;
   $("bPlay").onclick=()=>{if(now)return basis();const l=rustLijst();if(l)l.type==="show"?go("show",l.uri):playList(l)};
