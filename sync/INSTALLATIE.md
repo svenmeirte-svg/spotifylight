@@ -1,4 +1,4 @@
-# Je tegels synchroniseren via Google Drive
+# Je tegels en boeken synchroniseren via Google Drive
 
 Je doet dit één keer, liefst op je laptop. Gebruik je persoonlijke Google-account.
 
@@ -14,7 +14,7 @@ Je doet dit één keer, liefst op je laptop. Gebruik je persoonlijke Google-acco
 2. Google vraagt toestemming voor je Drive. Meldt Google dat de app niet geverifieerd is, klik dan op **Geavanceerd** en ga door naar je eigen project.
 3. Onderaan in het uitvoeringslogboek staat **Je sleutel**. Kopieer de 64 tekens.
 
-In je Drive staat nu een map `Mijn lijsten` met het bestand `tegels.json`.
+In je Drive staat nu een map `Mijn lijsten` met het bestand `tegels.json`. Boeken die je toevoegt, komen in dezelfde map.
 
 ## 3. Script publiceren
 
@@ -36,4 +36,4 @@ In je Drive staat nu een map `Mijn lijsten` met het bestand `tegels.json`.
 - **Toegang:** het script vraagt toegang tot je Drive, maar gebruikt alleen de map `Mijn lijsten`.
 - **Sleutel:** deel de sleutel, de QR-code en de koppellink met niemand. Zet ze ook niet in deze repository, want die is publiek.
 - **Sleutel gelekt?** Voer in het script **vervangSleutel** uit en koppel je toestellen opnieuw.
-- **Script aangepast?** Kies **Implementeren > Implementaties beheren**, klik op het potlood en kies **Nieuwe versie**. Zo blijft de link dezelfde.
+- **Script bijwerken:** vervang in je project alle code door de nieuwe [Code.gs](Code.gs) en bewaar. Kies **Implementeren > Implementaties beheren**, klik op het potlood en kies **Nieuwe versie**. Zo blijven je link en je sleutel dezelfde en hoef je niets opnieuw te koppelen.

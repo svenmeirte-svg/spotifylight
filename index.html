@@ -63,10 +63,25 @@ footer .nm,footer .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--text);color:#171b26;border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;width:max-content;max-width:92vw;z-index:5}
 #toast button{background:transparent;color:inherit;border-color:#777;font-weight:700}
 @media(max-width:760px){footer{flex-wrap:wrap}.seek{order:3;flex-basis:100%}}
+.tabs{display:flex;gap:6px;flex:1}.tabs button{background:transparent;border-color:transparent;font-weight:700;color:var(--dim)}.tabs button.on{background:var(--card);color:var(--acc)}
+.boekbalk{display:flex;gap:10px;flex-wrap:wrap;padding:6px 0 14px}
+.boekcov{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:var(--line);display:block;margin-bottom:8px}
+.boekcov.leeg{padding:12px;display:flex;flex-direction:column;justify-content:space-between;background:#3d5a73;color:#fff;overflow:hidden}
+.verder{background:var(--card);border-radius:14px;padding:18px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.verder .boekcov{width:120px;flex:none;margin:0}.verder .tx{flex:1 1 200px}.nm.groot{font-size:26px;line-height:1.2}.rond{border-radius:30px;min-height:60px;padding:0 26px;font-size:19px}
+.boeken{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:20px;max-width:1100px}
+.lezen{display:flex;gap:28px;height:100%}.hs{width:270px;flex:none;overflow-y:auto;background:var(--card);border-radius:12px}
+.hs button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}.hs button.on{background:#2f374b;color:var(--acc);font-weight:700}
+.tekst{flex:1;min-width:0;overflow-y:auto;padding-right:10px}#hsSel{display:none;width:100%;min-height:48px;background:var(--card);color:inherit;font:inherit;border:1px solid var(--line);border-radius:10px;padding:0 10px}
+#zin{font-size:25px;line-height:1.5;max-width:800px}.zin{display:inline;background:none;border:0;padding:0;min-height:0;text-align:left;border-radius:4px;user-select:text}.zin.oud{color:var(--dim)}.zin.nu{color:var(--acc)}.zin:active{background:none}
+#zin br{content:"";display:block;margin-bottom:14px}
+#bfoot{display:none;flex-wrap:wrap}body.boek #bfoot{display:flex}body.boek #foot{display:none}
+#bfoot .bfTop{flex-basis:100%;display:flex;align-items:center;gap:12px}.bfTop .bar{flex:1;max-width:none;margin:0}.bfX{display:flex;gap:8px;flex:1 1 160px;justify-content:flex-end}
+@media(max-width:760px){body.boek #toast{bottom:230px}header{flex-wrap:wrap}.hs{display:none}#hsSel{display:block}.lezen{height:auto}.tekst{overflow:visible;padding:0}#zin{font-size:21px}#bfoot .tx{flex:1 1 100%;display:flex;gap:10px;justify-content:space-between}#bfoot .ctl{flex:1 1 100%;justify-content:center}.bfX{justify-content:center}.tabs button{padding:0 12px}}
 </style>
 </head>
 <body>
-<header><button id="back" hidden>Terug</button><h1 id="title">Mijn lijsten</h1><button id="dev" hidden></button><button id="edit" hidden>Lijsten kiezen</button></header>
+<header><button id="back" hidden>Terug</button><div class="tabs" id="tabs" hidden><button id="tLijst">Mijn lijsten</button><button id="tBoek">Boeken</button></div><h1 id="title">Mijn lijsten</h1><button id="dev" hidden></button><button id="edit" hidden>Lijsten kiezen</button></header>
 <main id="main"></main>
 <footer id="foot" hidden>
   <img class="cov" id="fImg" alt=""><div class="tx"><span class="nm" id="fName"></span><span class="sub" id="fSub"></span></div>
@@ -79,6 +94,7 @@ footer .nm,footer .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis
   <div class="seek"><span id="tPos">0:00</span><input type="range" id="seek" min="0" max="1" value="0" aria-label="Positie"><span id="tDur">0:00</span></div>
 </footer>
 <div id="toast" role="status" hidden></div>
+<script src="boeken.js"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id), API="https://api.spotify.com/v1", MAX=9;
@@ -223,7 +239,7 @@ async function target(){
   return m.id;
 }
 async function play(body,shuffle){
-  if(busy)return;busy=true;
+  if(busy)return;busy=true;if(bSpeelt)bPauze();
   if(isLocal()&&sdk)sdk.activateElement();             // moet meteen bij de tik gebeuren
   document.body.style.cursor="progress";
   try{
@@ -280,7 +296,7 @@ async function toggleLocal(){
   const pos=Math.round(posNow());
   await play(now.ctx&&!now.ep?{context_uri:now.ctx,offset:{uri:now.uri},position_ms:pos}:{uris:[now.uri],position_ms:pos});
 }
-$("bPlay").onclick=()=>now&&cmd(toggleLocal,"PUT",now.paused?"/me/player/play":"/me/player/pause");
+$("bPlay").onclick=()=>{if(now&&now.paused&&bSpeelt)bPauze();return now&&cmd(toggleLocal,"PUT",now.paused?"/me/player/play":"/me/player/pause")};
 $("bPrev").onclick=()=>now&&(now.ep?seekTo(posNow()-15000):cmd(()=>sdk.previousTrack(),"POST","/me/player/previous"));
 $("bNext").onclick=()=>now&&(now.ep?seekTo(posNow()+30000):cmd(()=>sdk.nextTrack(),"POST","/me/player/next"));
 $("bShuf").onclick=async()=>{
@@ -308,18 +324,21 @@ const lists=()=>store.get("lists",[]);
 const cache=new Map();
 function screen(name,title,back){
   view=name;gen++;redraw=null;$("title").textContent=title;$("back").hidden=!back;
-  const on=!!store.get("tok");$("edit").hidden=!on||name!=="home";$("dev").hidden=!on||name==="dev";
+  const on=!!store.get("tok");$("edit").hidden=!on||name!=="home";$("dev").hidden=!on||/^(dev|boek|boeken|stem|sync)$/.test(name);
+  const tab=on&&(name==="home"||name==="boeken");$("tabs").hidden=!tab;$("title").hidden=tab;$("tLijst").classList.toggle("on",name==="home");$("tBoek").classList.toggle("on",name==="boeken");document.body.classList.toggle("boek",name==="boek");
   $("dev").textContent=device()?"Speelt op: "+device().name:"Speelt op: dit toestel";
   $("main").scrollTop=0;return gen;
 }
 $("back").onclick=()=>history.state?history.back():home();
 $("edit").onclick=()=>go("edit");
+$("tLijst").onclick=()=>{if(view!=="home"){if(history.state)history.back();else home()}};
+$("tBoek").onclick=()=>{if(view!=="boeken"){go("boeken");boekSync().catch(()=>{})}};
 $("dev").onclick=()=>go("dev");
 function go(v,arg){history.pushState({v,arg},"");route(history.state)}
 function route(s){
   if(!store.get("tok"))return showSetup();
   if(!s)return home();
-  if(s.v==="edit")return editView();if(s.v==="dev")return devView();if(s.v==="sync")return syncView();
+  if(s.v==="edit")return editView();if(s.v==="dev")return devView();if(s.v==="sync")return syncView();if(s.v==="boeken")return boekenView();if(s.v==="boek")return boekView(s.arg);if(s.v==="stem")return stemView();
   const l=lists().find(x=>x.uri===s.arg);l?showView(l):home();
 }
 addEventListener("popstate",e=>route(e.state));
@@ -461,7 +480,7 @@ function editView(){
   }},link),btn=h("button",{class:"main"},"Toevoegen");form.append(btn);
   redraw=refresh;
   $("main").replaceChildren(h("div",{class:"row"},h("div",{class:"tx"},h("div",{class:"nm"},"Je toestellen"),h("div",{class:"sub"},sync()?"Gekoppeld: je tegels zijn op elk toestel hetzelfde.":"Houd je tegels gelijk op je laptop, tablet en gsm.")),h("button",{onclick:()=>go("sync")},sync()?"Bekijken":"Instellen")),mine,h("h2",{},"Lijst van Spotify toevoegen"),h("p",{class:"sub"},"Kies in Spotify bij de lijst: Delen, Link kopiëren."),form,lib,
-    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"Versie 4"));
+    h("p",{style:"margin-top:32px"},h("button",{onclick:()=>{if(sdk)sdk.disconnect();store.del("tok");history.replaceState(null,"");location.reload()}},"Afmelden")),h("p",{class:"sub"},"Versie 5"));
   drawMine();
   const pages=async p=>{let out=[],n=p;for(let i=0;n&&i<6;i++){const j=await api(n);out=out.concat(j.items||[]);n=j.next}return out.filter(Boolean)};
   Promise.all([pages("/me/shows?limit=50"),pages("/me/playlists?limit=50")]).then(([s,p])=>{
@@ -499,16 +518,17 @@ let redraw=null,syncT,syncBusy=null,syncErr="",syncKies=null,toestellen=[];
 function sync(){return store.get("sync",null)}
 function saveLists(a){store.set("lists",a);if(sync()){store.set("vuil",true);clearTimeout(syncT);syncT=setTimeout(()=>syncNow().catch(()=>{}),1500)}}
 function ikBen(){
-  let t=store.get("ik");
-  if(!t){const u=navigator.userAgent;t={id:rnd().slice(0,20),naam:/iPad/.test(u)||/Android/.test(u)&&!/Mobile/.test(u)?"Tablet":/Mobile/.test(u)?"Gsm":"Laptop"};store.set("ik",t)}
-  return t;
+  let id=store.get("ikId");if(!id){id=(store.get("ik")||{}).id||rnd().slice(0,20);store.set("ikId",id)}
+  // Android-tablets doen zich in Chrome vaak voor als computer, daarom telt ook het aanraakscherm
+  const u=navigator.userAgent,naam=/Mobile/.test(u)&&!/iPad/.test(u)?"Gsm":/Android|iPad/.test(u)||matchMedia("(pointer:coarse)").matches?"Tablet":"Laptop";
+  return{id,naam};
 }
-async function syncCall(s,b){
+async function syncCall(s,b,groot){
   let j;
   // Zonder eigen headers, want Google Apps Script beantwoordt geen CORS-voorcontrole
-  try{j=await(await fetch(s.url,{method:"POST",keepalive:true,body:JSON.stringify({...b,sleutel:s.key,toestel:ikBen()})})).json()}
+  try{j=await(await fetch(s.url,{method:"POST",keepalive:!groot,body:JSON.stringify({...b,sleutel:s.key,toestel:ikBen()})})).json()}
   catch{throw new Error(navigator.onLine?"Je Google-script is niet bereikbaar. Controleer de link en of de toegang op Iedereen staat.":"Geen internet. Je tegels worden later gesynchroniseerd.")}
-  if(j.fout)throw new Error({sleutel:"De sleutel klopt niet. Koppel dit toestel opnieuw.",bezet:"Een ander toestel is bezig. Probeer het zo opnieuw.",drive:"Je Google Drive gaf een fout. Probeer het later opnieuw."}[j.fout]||"Je Google-script begrijpt dit niet. Gebruik de nieuwste versie van het script.");
+  if(j.fout)throw new Error({sleutel:"De sleutel klopt niet. Koppel dit toestel opnieuw.",bezet:"Een ander toestel is bezig. Probeer het zo opnieuw.",drive:"Je Google Drive gaf een fout. Probeer het later opnieuw.",boek:"Dit boek staat niet meer in je Drive."}[j.fout]||"Je Google-script begrijpt dit niet. Gebruik de nieuwste versie van het script.");
   toestellen=j.toestellen||[];return j;
 }
 // Wijzigingen van dit toestel toepassen op de versie van een ander toestel
@@ -613,7 +633,7 @@ function syncView(){
 
 /* ---------- Start ---------- */
 (async()=>{
-  leesKoppeling();
+  boekVoet();leesKoppeling();
   const q=new URLSearchParams(location.search);
   if(q.has("code")||q.has("error")){
     const p=store.get("pkce");store.del("pkce");history.replaceState(null,"",REDIRECT);
