@@ -22,9 +22,7 @@ header{order:-4;padding:9px 18px;gap:14px 18px;border-bottom:1px solid #8f9191;b
 .tabs{flex:none;gap:6px}
 .tabs button,.tabs button.on{background:none;border-color:transparent;color:#1d1f20;font-size:18px;padding:0 24px}
 .tabs button.on{color:var(--on)}.tabs button.on,.tabs button:active{border-image:var(--aan)}
-#knoppen{display:flex;gap:12px;margin-left:auto}#knoppen button{font-weight:700}
-#title{flex:1}#inst{margin-left:0}
-#knoppen[hidden]~#inst{margin-left:auto}
+#title{flex:1}#inst{margin-left:auto}
 
 /* Spelers onderaan (compact) */
 footer{--text:#f3f1ea;--dim:#c3c8c7;--acc:#ffb84d;--line:#4a4e50;--card:#2a2f30;color:var(--text);background:linear-gradient(115deg,#2b3231,#171d1d 45%,#1d2424);border-top:2px solid #070909}
@@ -83,7 +81,6 @@ body[data-v=boeken] #foot{display:none!important}
 
 @media(min-width:1100px) and (min-height:720px){
   header{padding:12px 24px;flex-wrap:wrap}.tabs button{min-height:48px;font-size:19px}
-  #inst{order:1;margin-left:auto}#knoppen{order:2;flex-basis:100%;margin:0 6px 4px}
   .dek{margin:12px 24px 0;padding:24px 40px 24px 34px;column-gap:28px;row-gap:8px;--h:206px;--c:326px;--v:190px;--r:226px}
   .dek .nm{font-size:27px}.dek .sub{font-size:17px}.klok svg{height:38px}.dek .ctl .main{min-height:66px;font-size:21px}
   body[data-v=home] #kop,body[data-v=boeken] #kop{display:block}
@@ -92,8 +89,7 @@ body[data-v=boeken] #foot{display:none!important}
 /* Gsm, en elk scherm dat te laag is voor deck en rek samen: de hele pagina schuift */
 @media(max-width:760px),(max-height:480px){
   body[data-v=home],body[data-v=boeken]{height:auto;min-height:100dvh}
-  header{padding:8px 12px}body[data-v=home] #knoppen{display:none}#inst{margin-left:auto}
-  #knoppen{order:3;flex-basis:100%;margin:0}
+  header{padding:8px 12px}
   body[data-v=home] #kop,body[data-v=boeken] #kop{display:block}#kop{margin:22px 16px 0}
   body[data-v=home] main,body[data-v=boeken] main{display:block;overflow:visible;margin:10px 12px 20px;padding:14px 6px;flex:none}
   .grid,.boeken{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
@@ -119,4 +115,14 @@ body[data-v=boeken] #foot{display:none!important}
   .dek .ctl .toets{grid-column:span 2!important}
   body[data-v=home] main,body[data-v=boeken] main{overflow:hidden auto;display:block;padding:16px 14px}
   .grid,.boeken{flex-wrap:wrap;justify-content:center;gap:18px}
+}
+/* Instellingen en alles daarachter: zelfde omkadering als het rek */
+:is([data-v=inst],[data-v=edit],[data-v=dev],[data-v=sync],[data-v=stem]) main{--text:#f3f1ea;--dim:#c3c8c7;--acc:#ffb84d;--line:#59645e;--card:#17201c;--bad:#ff9a8a;
+  color:var(--text);margin:12px 18px 14px;padding:10px 22px 18px;border:15px solid transparent;border-image:var(--paneel)}
+:is([data-v=inst],[data-v=edit],[data-v=dev],[data-v=sync],[data-v=stem]) main button:not(.row){color:#1d1f20}
+@media(max-width:760px){:is([data-v=inst],[data-v=edit],[data-v=dev],[data-v=sync],[data-v=stem]) main{margin:10px 12px 12px;padding:6px 10px 14px}}
+@media(max-width:760px){
+  :is([data-v=edit],[data-v=stem]) main .row{flex-wrap:wrap}[data-v=edit] main .row .tx{flex:1 1 calc(100% - 70px)}[data-v=stem] main .row .tx{flex:1 1 100%}
+  main button:not(.row,.tile,.zin,.sq){padding-block:9px}
+  body:not([data-v=home],[data-v=boeken],.boek) #toast{bottom:180px}
 }
