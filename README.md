@@ -49,12 +49,15 @@ Wijzig `index.html` en verhoog het versienummer onderaan **Instellingen** (tandw
 
 ## SpotifyRetro (proef)
 
-De map `retro/` bevat dezelfde app met het uiterlijk van een cassettedeck: `https://svenmeirte-svg.github.io/spotifylight/retro/`. Ze gebruikt dezelfde aanmelding, tegels en boeken en deelt `boeken.js` en `qrcode.js`. Aanmelden doe je in SpotifyLight zelf. `retro/index.html` is een kopie: neem wijzigingen aan `index.html` daar ook over. Verhoog bij elke wijziging ook `?v=` achter `retro.css`, `retro.js` en `boeken.js` in `retro/index.html`. Anders kan een browser een nieuwe pagina met een oud script uit zijn cache combineren.
+De map `retro/` bevat dezelfde app met het uiterlijk van een cassettedeck: `https://svenmeirte-svg.github.io/spotifylight/retro/`. Ze gebruikt dezelfde aanmelding, tegels en boeken en deelt `boeken.js`, `wakker.js` en `qrcode.js`. Aanmelden doe je in SpotifyLight zelf. `retro/index.html` is een kopie: neem wijzigingen aan `index.html` daar ook over. Verhoog bij elke wijziging ook `?v=` achter de scripts en stijlen in `index.html` en `retro/index.html`. Anders kan een browser een nieuwe pagina met een oud script uit zijn cache combineren.
 
 ## Versies
 
 | Versie | Datum | Wijziging |
 |---|---|---|
+| 8 | 2027-01-02 | Muziek speelt door bij een nieuw nummer als het scherm uit staat |
+| 7 | 2026-12-31 | Muziek en Boeken bovenaan, instellingen achter het tandwiel, wachtrij |
+| 6 | 2026-12-31 | Boeken laden in stukken van enkele minuten |
 | 5 | 2026-12-31 | Boeken laten voorlezen, met plaats en boeken op elk toestel |
 | 4 | 2026-12-31 | Tegels synchroniseren tussen toestellen via Google Drive |
 | 3 | 2026-12-29 | Volledige vierkante hoezen met de naam eronder |
